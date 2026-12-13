@@ -10,6 +10,22 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   let peer:Peer|undefined, host:DataConnection|undefined, stopped=false;
   let game:Game|null=null, link="", timer:ReturnType<typeof setTimeout>|undefined;
   let code="", revision=0, lastReceived=0;
+  const watches=new Set<ReturnType<typeof setInterval>>();
+  // Closing a mobile tab can leave a WebRTC channel apparently open.
+  function watch(conn:DataConnection,onLost:()=>void){
+    let seen=Date.now();
+    conn.on("data",()=>{seen=Date.now();});
+    function clear(){clearInterval(check);watches.delete(check);}
+    const check=setInterval(()=>{
+      if(!conn.open||Date.now()-seen>15000){
+        clear();
+        onLost();
+        conn.close();
+      } else conn.send("pulse");
+    },3000);
+    watches.add(check);
+    conn.on("close",clear);
+  }
   const connections=new Map<number,DataConnection>();
   const names=[name||animals[0],"","",""];
   const bots=[false,true,true,true];
@@ -23,6 +39,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
     stopped=true;
     clearTimeout(timer);
     clearTimeout(timeout);
+    watches.forEach(clearInterval);
     peer?.destroy();
   }
   const timeout=setTimeout(()=>fail("连接超时，请检查网络或重新开房。"),18000);
@@ -115,6 +132,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
         if(game) schedule();
         else publish();
       }
+      watch(conn,leave);
       conn.on("close",leave);
       conn.on("error",leave);
       publish();
@@ -139,7 +157,10 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
       if(host)return;
       const [id,key]=invite.split(".");
       host=p.connect(id,{reliable:true,metadata:{name,code:key}});
+      const channel=host;
+      channel.on("open",()=>watch(channel,()=>fail("与房主的连接已断开。")));
       host.on("data",data=>{
+        if(data==="pulse")return;
         clearTimeout(timeout);
         const s=data as Snapshot & {remaining:number;revision:number};
         if(s.error) return fail(s.error);
