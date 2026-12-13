@@ -57,14 +57,27 @@ function Ornament(){
 function Mark({c,sale}:{c:string;sale?:Sale}) {
   return <span className={"chip"+(red(c)?" red":"")} data-tier={sale?.type}>{c}</span>;
 }
+function Collected({g,seat}:{g:Game;seat:number}) {
+  const cards=sortHand(g.pile[seat]);
+  if(!cards.length)return null;
+  return <span className="pile-cards">
+    {[cards.slice(0,8),cards.slice(8)].map((row,i)=>row.length>0&&<span className="pile-line" key={i}>
+      {row.map(c=><span key={c} className="pile-item">
+        <span className={"chip"+(red(c)?" red":"")} data-tier={g.sales[c]?.type}>
+          <span>{c[0]}</span><span>{c.slice(1)}</span>
+        </span>
+      </span>)}
+    </span>)}
+  </span>;
+}
 function effect(c:string,factor:number) {
   if(c==="♠Q") return points(-100*factor);
   if(c==="♦J") return points(100*factor);
   return "×"+(c==="♣10"?2*factor:factor);
 }
-function SaleBadge({c,sale}:{c:string;sale:Sale}) {
+function SaleBadge({c,sale,played=false}:{c:string;sale:Sale;played?:boolean}) {
   const value=effect(c,sale.factor);
-  return <span className="sale" data-tier={sale.type} title={c==="♥A"?"全部红桃 "+value:undefined}>
+  return <span className={played?"sale spent":"sale"} aria-label={c+" "+value+(played?" 已打出":" 未打出")} data-tier={sale.type} title={c==="♥A"?"全部红桃 "+value:undefined}>
     <span className={red(c)?"red":""}>{c}</span><strong>{value}</strong>
   </span>;
 }
@@ -103,15 +116,17 @@ function Rules(){
     <p>房主复制链接给好友，链接有效期 5 小时。玩家入座后点准备，房主等所有人准备好再开局。发牌前房主可移出玩家并更换链接。房主离开会散桌，其他人中途离开由电脑接管。每局结束后重新准备。</p>
     <h3>先卖牌</h3>
     <p><span className="chip" data-tier="天">金色</span> 表示天牌，<span className="chip" data-tier="地">紫色</span> 表示地牌。姓名下的数字表示卖牌后的分值或倍数，实际得分由收牌者获得。</p>
-    <p>单人练习中，电脑有牌就卖。你没有可卖的牌时自动跳过。天牌、地牌直接点「卖出」或「不卖」，无需选中手牌。好友房四家同步倒计时。</p>
+    <p>单人练习中，电脑每个阶段对每张可卖牌独立决定，卖与不卖各占一半。你没有可卖的牌时自动跳过。天牌、地牌直接点「卖出」或「不卖」，无需选中手牌。好友房四家同步倒计时。</p>
     <p>第一张天牌有 {saleSeconds.天} 秒，最后一张地牌有 {saleSeconds.地} 秒。超时默认不卖，卖出按 4 倍计算。发完可再卖未卖过的特殊牌，普通卖按 2 倍。选中即可，倒计时结束自动提交。三张已卖，剩下一张强制按 2 倍卖出。</p>
     <table><thead><tr><th>特殊牌</th><th>原值</th><th>普通卖</th><th>天 / 地</th></tr></thead>
     <tbody>{[["♠Q 猪","−100","−200","−400"],["♦J 羊","+100","+200","+400"],["♣10 变压器","×2","×4","×8"],["♥A 全部红桃","×1","×2","×4"]].map(line=><tr key={line[0]}>{line.map((t,i)=><td key={t}>{i===0?<><Mark c={t.split(" ")[0]}/>{t.split(" ")[1]}</>:t}</td>)}</tr>)}</tbody></table>
     <h3>跟牌与垫牌</h3>
+    <p>等候时可预选一张牌，再点取消或换牌。轮到你时点「出牌」确认，不符合跟牌规则的预选会自动取消。</p>
     <p>每次轮到真人出牌有 {turnSeconds} 秒，最后 10 秒提醒。查看玩法和计分区时仍会计时。超时按电脑策略代出一张，下一手继续自己操作。</p>
     <p>有首家花色必须跟，缺门可垫任意牌。卖出的牌在该花色首次领出的一墩不能出，除非手里只剩这一张该花色，垫牌不受限。同花色 A 最大、2 最小，最大者收分牌并领下一墩。</p>
     <p>例如卖了 <Mark c="♠Q"/>，第一次领黑桃时手里还有 <Mark c="♠6"/> 就不能出 <Mark c="♠Q"/>。如果领的是梅花而你没有梅花，可以直接垫出这张卖牌。</p>
     <h3>13 墩后结算</h3>
+    <p>座位上方是卖牌，打出后变暗。下方是本局已收的分牌和功能牌。点「出牌记录」可回看每墩出牌和收牌人。</p>
     <p>每墩四张出齐时立即更新本局和总分。空变、全红与变压器会改变已有分牌的价值，猪头线只在第 13 墩后判定。</p>
     <p>红桃 2–4 为 0，5–10 各 −10，J、Q、K、A 依次 −20、−30、−40、−50。收齐 13 张红桃为全红，红桃转正。谁吃到谁计分，猪、羊、红桃相加，再乘自己吃到的变压器倍数。</p>
     <p>只收到变压器是空变，原值 +50，普通卖 +100，天地卖 +200。吃到零分红桃也不算空变。</p>
@@ -119,37 +134,81 @@ function Rules(){
   </div>;
 }
 function Ledger({g,names}:{g:Game;names:string[]}) {
+  const last=g.history.at(-1)?.plays;
   return <><h2>第 {g.round} 局 · 公开计分区</h2>
     {seats.map(i=>{
       const {round,total,tag}=liveScore(g,i);
       return <div className="ledger" key={i}><strong>{names[i]}　总分 {points(total)}　 本局 {points(round)} {tag}</strong>
-        <div>{sortHand(g.pile[i]).map(c=><Mark c={c} sale={g.sales[c]} key={c}/>)}{!g.pile[i].length&&"暂无分牌"}</div>
+        <div>{g.pile[i].length?<Collected g={g} seat={i}/>:"暂无分牌"}</div>
       </div>;
     })}
     <h3>公开卖牌</h3>
     {Object.entries(g.sales).map(([c,s])=><p key={c}>{names[s.owner]}　<SaleBadge c={c} sale={s}/> {c==="♥A"&&"全部红桃"}</p>)}{!Object.keys(g.sales).length&&"暂无卖牌"}
-    {!!g.last.length&&<><h3>上一墩 · 按出牌顺序</h3>{g.last.map(p=><span key={p.seat}>{names[p.seat]}{p.auto&&"（超时代出）"} <Mark c={p.card} sale={g.sales[p.card]}/>　</span>)}</>}
+    {last&&<><h3>上一墩 · 按出牌顺序</h3>{last.map(p=><span key={p.seat}>{names[p.seat]}{p.auto&&"（超时代出）"} <Mark c={p.card} sale={g.sales[p.card]}/>　</span>)}</>}
   </>;
 }
-function PigAward({total}:{total:number}) {
-  const [visible,setVisible]=useState(true);
+function PlayHistory({g,names,me,close}:{g:Game;names:string[];me:number;close:()=>void}) {
+  const rows=g.history.slice();
+  if(g.phase==="出牌") rows.push({plays:g.trick,winner:-1});
+  const name=(seat:number)=>seat===me?"我":names[seat];
+  return <>
+    <div className="history-title"><strong>出牌记录</strong><button onClick={close}>收起 ›</button></div>
+    <div className="history-list" tabIndex={0} aria-label="按出牌顺序，最新一墩在前">
+      {rows.reverse().map(({plays,winner},i)=>{
+        const n=rows.length-i;
+        return <section key={n}>
+          <div className="history-round">第 {n} 墩<span>{winner===-1?"进行中":name(winner)+" 收牌"}</span></div>
+          <div className="history-cards">
+            {plays.map(p=><div key={p.seat} className={p.seat===winner?"won":""}>
+              <span title={names[p.seat]}>{name(p.seat)}</span>
+              <Mark c={p.card} sale={g.sales[p.card]}/>
+              {p.auto&&<small>代出</small>}
+            </div>)}
+            {!plays.length&&<span>等待首出</span>}
+          </div>
+        </section>;
+      })}
+    </div>
+  </>;
+}
+function PigStrike() {
+  return <svg className="pig-strike" viewBox="-68 -76 136 136" aria-hidden="true">
+    <g className="speed-lines" stroke="#ffe5a3" strokeWidth="4" strokeLinecap="round">
+      <path d="M45 -18h61M52 -3h83M46 12h48"/>
+    </g>
+    <use href="/gongzhu.svg#pig"/>
+  </svg>;
+}
+function PigAward({s}:{s:Snapshot}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const totals=s.game!.totals;
+  const losers=seats.filter(i=>totals[i]<=-1000);
   useEffect(()=>{
-    const timer=setTimeout(()=>setVisible(false),3600);
-    return ()=>clearTimeout(timer);
+    const el=dialog.current!;
+    el.showModal();
+    const timer=setTimeout(()=>el.close(),5000);
+    return ()=>{clearTimeout(timer);el.close();};
   },[]);
-  if(!visible)return null;
-  return <button className="pig-award" aria-label="关闭猪头动画" onClick={()=>setVisible(false)}>
-    <span className="pig-medal">
-      <svg viewBox="-100 -108 200 200" aria-hidden="true">
-        <circle cy="-8" r="77" fill="#89382c" stroke="#f7ce73" strokeWidth="4"/>
-        <circle cy="-8" r="70" fill="none" stroke="#f7ce73" strokeWidth="2" strokeDasharray="2 5"/>
-        <g className="crowned"><use href="/gongzhu.svg#pig" transform="scale(1.38)"/></g>
-        <g className="stars">{[[-78,-68],[77,-60],[-82,38],[76,50],[12,-97]].map(([x,y])=>
-          <use key={x} href="/gongzhu.svg#spark" x={x} y={y}/>)}</g>
-      </svg>
-      <span>本场猪头</span><small>累计 {total} 分</small>
-    </span>
-  </button>;
+  return <dialog ref={dialog} className="pig-award" aria-label="整场结束，本场猪头">
+    <div className="finale">
+      <h2>本场猪头</h2>
+      <Ornament/>
+      <div className="targets" data-count={losers.length}>
+        {losers.map(i=><div className="target" key={i}>
+          <div className="impact">
+            <Seal seat={s.avatars[i]}/>
+            <svg className="burst" viewBox="-100 -100 200 200" aria-hidden="true">
+              {[-10,35,80,125,170,215,260,305].map(angle=>
+                <use key={angle} transform={"rotate("+angle+") translate(0 -78)"} href="/gongzhu.svg#spark"/>)}
+            </svg>
+            <PigStrike/>
+          </div>
+          <b>{s.names[i]}</b><span>累计 <strong>{totals[i]}</strong> 分</span>
+        </div>)}
+      </div>
+      <button onClick={()=>dialog.current?.close()}>查看计分表 ›</button>
+    </div>
+  </dialog>;
 }
 function Ready({s,session}:{s:Snapshot;session:ReturnType<typeof room>}) {
   const waiting=s.names.filter((_,i)=>!s.bots[i]&&!s.prepared[i]);
@@ -162,7 +221,6 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
   const {names,me,bots}=s;
   const g=s.game!;
   const [choice,select]=useState({trick:-1,card:""});
-  const pick=choice.trick===g.count?choice.card:"";
   const [now,tick]=useState(Date.now);
   const timed=["天","地","卖","发牌"].includes(g.phase);
   useEffect(()=>{
@@ -177,18 +235,35 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
   const quickSale=(g.phase==="天"||g.phase==="地")&&available.length>0&&!g.ready[me];
   const mine=g.phase==="出牌"&&g.turn===me;
   const playable=mine?legal(g):[];
+  const choosing=g.phase==="出牌"||g.phase==="收牌";
+  // Once our card is on the table, a new selection belongs to the next trick.
+  const targetTrick=g.count+(g.trick.some(p=>p.seat===me)?1:0);
+  const candidate=choosing&&choice.trick===targetTrick?choice.card:"";
+  const invalid=mine&&candidate&&!playable.includes(candidate);
+  const pick=invalid?"":candidate;
+  const myScore=liveScore(g,me);
+  // Every sold card goes into a scoring pile once its trick is complete.
+  const played=new Set([...g.pile.flat(),...g.trick.map(p=>p.card)]);
+  const forced=g.count===0&&Object.keys(g.sales).find(c=>g.sales[c].owner===me&&g.sales[c].type==="强");
   const cards=g.hands[me];
   const hand=g.phase==="发牌"?cards:sortHand(cards);
   const suit=g.trick[0]?.card[0];
   const blocked=mine?cards.filter(c=>g.sales[c]&&!g.led.includes(c[0])&&(!suit||c[0]===suit)&&!playable.includes(c)):[];
   const hint=mine?(suit?(cards.some(c=>c[0]===suit)?<>请跟 <Mark c={suit}/></>:"缺门，可垫任意牌"):"你先出牌"):g.phase==="收牌"?names[g.turn]+" 收下这墩":names[g.turn]+" 出牌";
   if(g.phase==="结算") return <section className="result">
-    {g.over&&g.totals[me]<=-1000&&<PigAward total={g.totals[me]}/>}
+    {g.over&&g.totals.some(n=>n<=-1000)&&<PigAward s={s}/>}
     <h1>{g.over?"整场结束":"第 "+g.round+" 局结算"}</h1><Ornament/>
     <table><thead><tr><th>玩家</th><th>本局</th><th>累计</th></tr></thead><tbody>
-      {g.results.map((r,i)=><tr key={i}><td>{names[i]} {s.prepared[i]&&i!==0&&"已准备"} {r.tag} {g.totals[i]<=-1000&&"猪头"}
+      {g.results.map((r,i)=>{
+        const lost=g.over&&g.totals[i]<=-1000;
+        return <tr key={i} className={lost?"pig-hit":undefined}><td>
+          <div className="result-name">
+            {g.over&&<span className="result-avatar"><Seal seat={s.avatars[i]}/></span>}
+            <span>{names[i]} {s.prepared[i]&&i!==0&&"已准备"} {r.tag} {lost&&<b>猪头</b>}</span>
+          </div>
         <small>{r.tag==="空变"?"空变奖励":"（"+[r.red,r.pig,r.sheep].map((n,j)=>j&&n<0?" − "+(-n):j?" + "+n:n).join("")+"）× "+r.multiplier}</small></td>
-        <td>{points(r.points)}</td><td>{points(g.totals[i])}</td></tr>)}</tbody></table>
+        <td>{points(r.points)}</td><td>{points(g.totals[i])}</td></tr>;
+      })}</tbody></table>
     <p>红桃、猪、羊合计后乘变压器</p>
     <Ready s={s} session={session}/>
   </section>;
@@ -198,40 +273,58 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
       {g.phase==="出牌"&&!bots[g.turn]&&<TurnClock deadline={g.deadline} key={g.deadline}/>}
       {seats.map(i=>{
         const pos=dirs[(i-me+4)%4];
-        const {round,total}=liveScore(g,i);
+        const {round,total}=i===me?myScore:liveScore(g,i);
         const sold=Object.entries(g.sales).filter(([,x])=>x.owner===i);
         return <button onClick={ledger} className={"player "+pos+(i===g.turn?" active":"")} key={i}>
+          <span className="sold">{!!sold.length&&<span>卖牌</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} played={played.has(c)}/>)}</span>
           <Seal seat={s.avatars[i]}/><b>{names[i]}{i===me?" · 我":bots[i]?" · 电脑":""}</b>
-          <span className="score-total" key={total} aria-live="polite">总分 {points(total)}</span>
-          <span className="score-round">本局 {points(round)} · {g.pile[i].length} 张</span>
-          {!!sold.length&&<span className="sold">{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v}/>)}</span>}
+          <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
+          <span className="score-round">本局 {points(round)}</span>
+          {i!==me&&!!g.pile[i].length&&<span className="collected"><span>收牌</span>
+            <Collected g={g} seat={i}/>
+          </span>}
         </button>;
       })}
       <div className="arena">{timed?<div className="auction">
         <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
         {selling&&<><div className="clock"><progress max={duration} value={left}/> {Math.ceil(left/1000)} 秒</div>
         <p>{g.ready[me]?(g.pending[me].length?"已确认卖出":"已确认不卖"):!available.length?"没有可卖的牌":available.map(c=><Mark key={c} c={c}/>)}</p>
-        {!!available.length&&!g.ready[me]&&<p>{quickSale?"直接点下方按钮，超时不卖":g.pending[me].length?<>已选 {g.pending[me].map(c=><Mark key={c} c={c}/>)}，再点取消</>:"点选要卖的牌，超时提交"}</p>}</>}
+</>}
       </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{!g.trick.length&&<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
     </div>
     <div className="controls" aria-live="polite">
-      {!timed&&<><span>{blocked.length?<>{suit?suitNames[suit]+"首次领出，暂不能出":"你先出，不能首领 "}{blocked.map(c=><Mark c={c} key={c}/>)}</>:hint}</span><button className="primary" disabled={!playable.includes(pick)} onClick={()=>{session.send({action:"play",card:pick});select({trick:-1,card:""})}}>出牌 {mine&&pick&&<span className={red(pick)?"red":""}>{pick}</span>}</button></>}
+      {choosing&&<>
+        <div className="play-action">
+          <button className="primary" disabled={!playable.includes(pick)} onClick={()=>{session.send({action:"play",card:pick});select({trick:-1,card:""})}}>出牌 {pick&&<span className={red(pick)?"red":""}>{pick}</span>}</button>
+          <aside className="my-pile" aria-label="我的本局得分与收牌">
+            <div className="pile-title"><span>我的收牌</span>本局 <strong key={myScore.round}>{points(myScore.round)}</strong></div>
+            {g.pile[me].length?<Collected g={g} seat={me}/>:<span>暂无收牌</span>}
+          </aside>
+        </div>
+        <small>
+          {forced&&<strong>已有三张卖出，<Mark c={forced}/> 被强制卖出 ×2</strong>}
+          {invalid&&"预选已取消 · "}
+          {blocked.length?<>{suit?suitNames[suit]+"首次领出，暂不能出":"你先出，不能首领 "}{blocked.map(c=><Mark c={c} key={c}/>)}</>:hint}
+          {!mine&&(pick?" · 已预选":" · 可预选")}
+        </small>
+      </>}
       {g.phase==="卖"&&!g.ready[me]&&<button className="primary" onClick={()=>session.send({action:"ready"})}>{g.pending[me].length?"确认卖牌":"不卖"}</button>}
-      {quickSale&&<>
+      {quickSale&&<div className="sale-choice">
         <button onClick={()=>session.send({action:"ready"})}>不卖</button>
         <button className="primary" onClick={()=>session.send({action:"sell",card:available[0]})}>卖出</button>
-      </>}
+      </div>}
+      {selling&&!!available.length&&!g.ready[me]&&<small>{quickSale?"直接选择，超时不卖":g.pending[me].length?<>已选 {g.pending[me].map(c=><Mark key={c} c={c}/>)}，再点取消</>:"点选要卖的牌，超时提交"}</small>}
       {!quickSale&&g.phase!=="卖"&&timed&&<span>{g.phase==="发牌"?"每人 13 张":"四家同步倒计时"}</span>}
     </div>
     <div className="hand" aria-label="我的手牌">
       {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{
-        const enabled=selling?g.phase==="卖"&&!g.ready[me]&&available.includes(c):playable.includes(c);
-        const selected=mine?pick===c:g.phase==="卖"&&g.pending[me].includes(c);
+        const enabled=selling?g.phase==="卖"&&!g.ready[me]&&available.includes(c):choosing&&(!mine||playable.includes(c));
+        const selected=choosing?pick===c:g.phase==="卖"&&g.pending[me].includes(c);
         const offer=available.includes(c)&&(!g.ready[me]||g.pending[me].includes(c));
         const tier=g.sales[c]?.type??(offer&&(g.phase==="天"||g.phase==="地")?g.phase:undefined);
         return <button key={c} aria-label={c} aria-pressed={selected} disabled={!enabled}
           className={(selected?"selected ":"")+(enabled?"enabled ":"")+((mine||selling&&available.length)&&!enabled&&!offer?"dim":"")}
-          onClick={()=>selling?session.send({action:"sell",card:c}):select({trick:g.count,card:selected?"":c})}>
+          onClick={()=>selling?session.send({action:"sell",card:c}):select({trick:targetTrick,card:selected?"":c})}>
           <Card c={c} tier={tier}/>
         </button>;
       })}</div>)}
@@ -256,6 +349,7 @@ export default function Table() {
   },[expires]);
   const [remove,choose]=useState({seat:0,name:""});
   const [panel,show]=useState("");
+  const showHistory=snap?.game&&["出牌","收牌","结算"].includes(snap.game.phase);
   const dialog=useRef<HTMLDialogElement>(null);
   const session=useRef<ReturnType<typeof room>|null>(null);
   useEffect(()=>{
@@ -281,7 +375,7 @@ export default function Table() {
     <div className="suits" aria-hidden="true">{["♠","♥","♣","♦"].map(s=><i key={s}>{s}</i>)}</div>
     <header>{home?<a href="https://www.yeagerzhao.com/zh/product">‹　我的项目</a>:<button onClick={()=>game||snap?.link||snap?.me?open("exit"):exit()}>‹　离桌</button>}
       {!home&&<strong>311 宿舍拱猪</strong>}
-      <nav>{game&&<button onClick={()=>open("ledger")}>计分区</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
+      <nav>{showHistory&&<button aria-haspopup="dialog" onClick={()=>open("history")}>出牌记录</button>}{game&&<button onClick={()=>open("ledger")}>计分区</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
     </header>
     {home&&<section className="lobby">
       <div className="art" role="img" aria-label="猪、羊、红桃和变压器四张特殊牌"/>
@@ -309,14 +403,18 @@ export default function Table() {
       <p>{snap.me?"等待房主发牌。":"请保持本页在前台，房主离桌会结束房间。"}</p>
     </section>}
     {game&&session.current&&<TableGame s={snap} session={session.current} ledger={()=>open("ledger")}/>}
-    <dialog ref={dialog} onClose={()=>show("")}>
-      <button className="close" aria-label="关闭" onClick={()=>dialog.current?.close()}>×</button>
+    <dialog className={panel==="history"?"history-drawer":panel==="kick"||panel==="exit"?"confirmation":undefined}
+      aria-label={panel==="history"?"本局出牌记录":undefined} ref={dialog} onClose={()=>show("")}
+      onClick={e=>{if(panel==="history"&&e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)dialog.current?.close();}}>
+      {panel!=="history"&&<button className="close" aria-label="关闭" onClick={()=>dialog.current?.close()}>×</button>}
       {panel&&game?.phase==="出牌"&&game.turn===snap?.me&&<div className="clock-notice">轮到你了 <TurnClock deadline={game.deadline}/></div>}
-      {panel==="rules"?<Rules/>:panel==="ledger"&&game?<Ledger g={game} names={snap.names}/>:panel==="kick"?<>
-        <h2>移出 {remove.name}？</h2><p>旧邀请链接将失效，已入座的其他人不受影响。请复制新链接邀请好友。</p>
-        <button className="primary" onClick={()=>{session.current?.kick(remove.seat,remove.name);copy(false);dialog.current?.close();}}>确认移出</button></>:panel==="exit"?<>
-        <h2>要离开牌桌吗？</h2><p>{snap?.link&&!snap.me?"你是房主，离开会结束所有人的对局。":"离开后无法恢复本次对局。"}</p>
-        <button className="primary" onClick={exit}>确认离桌</button></>:null}
+      {panel==="history"&&game?<PlayHistory g={game} names={snap.names} me={snap.me} close={()=>dialog.current?.close()}/>:panel==="rules"?<Rules/>:panel==="ledger"&&game?<Ledger g={game} names={snap.names}/>:panel==="kick"?<>
+        <h2>移出 {remove.name}？</h2>
+        <button className="primary" aria-describedby="confirm-note" onClick={()=>{session.current?.kick(remove.seat,remove.name);copy(false);dialog.current?.close();}}>确认移出</button>
+        <p id="confirm-note">旧邀请链接将失效，已入座的其他人不受影响。请复制新链接邀请好友。</p></>:panel==="exit"?<>
+        <h2>要离开牌桌吗？</h2>
+        <button className="primary" aria-describedby="confirm-note" onClick={exit}>确认离桌</button>
+        <p id="confirm-note">{snap?.link&&!snap.me?"你是房主，离开会结束所有人的对局。":"离开后无法恢复本次对局。"}</p></>:null}
     </dialog>
   </main>;
 }

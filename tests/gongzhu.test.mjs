@@ -40,7 +40,8 @@ test("live scores include sale values and transformer, then reverse all hearts a
   assert.deepEqual(liveScore(g,1),{round:6400,total:6520,tag:"全红"});
 });
 
-test("practice skips idle clocks and sells every eligible bot card at the right tier",()=>{
+test("practice skips idle clocks and resolves bot sales at the right tier",t=>{
+  t.mock.method(Math,"random",()=>0.1);
   const g=deal();
   g.hands=[["♠2","♣3","♦5"],["♠Q","♣5","♥5"],["♠3","♣10","♥A"],["♠4","♦J","♦6"]];
   preparePracticeSale(g,100);
@@ -55,7 +56,8 @@ test("practice skips idle clocks and sells every eligible bot card at the right 
   assert.equal(g.deadline,121900);
 });
 
-test("practice offers 5s heaven and 10s earth choices, passes, and the forced fourth sale",()=>{
+test("practice offers 5s heaven and 10s earth choices, passes, and the forced fourth sale",t=>{
+  t.mock.method(Math,"random",()=>0.1);
   const g=deal(undefined,0);
   g.hands=[["♦J","♠3","♥A"],["♠Q","♣5","♥5"],["♠4","♠5","♣10"],["♣4","♥6","♦5"]];
   preparePracticeSale(g,0);
@@ -73,13 +75,43 @@ test("practice offers 5s heaven and 10s earth choices, passes, and the forced fo
   assert.equal(g.phase,"出牌");
 });
 
-test("practice doesn't ask to sell the only remaining ordinary card when it is forced",()=>{
-  const g=deal();
-  g.phase="卖";
-  g.hands=[["♠Q"],["♥A"],["♦J"],["♣10"]];
-  preparePracticeSale(g);
-  assert.equal(g.sales["♠Q"].type,"强");
+test("practice waits for the last human card before resolving simultaneous sales",t=>{
+  t.mock.method(Math,"random",()=>0.1);
+  for(const action of ["sell","pass","timeout"]){
+    const g=deal(undefined,0);
+    g.phase="地";
+    g.hands=[["♠Q","♠2"],["♥A","♣3"],["♦J","♣4"],["♣10","♣5"]];
+    preparePracticeSale(g,100);
+    assert.equal(g.phase,"卖");
+    assert.equal(g.deadline,15100);
+    assert.deepEqual(options(g,0),["♠Q"]);
+    assert.deepEqual(view(g,0).sales,{});
+    if(action==="timeout") advance(g,15100);
+    else {
+      if(action==="sell") assert.ok(move(g,0,{action:"sell",card:"♠Q"},200,true));
+      assert.ok(move(g,0,{action:"ready"},300,true));
+    }
+    assert.equal(g.sales["♠Q"].type,action==="sell"?"卖":"强");
+    assert.equal(g.phase,"出牌");
+  }
+});
+
+test("practice bots can pass, reconsider in a later phase and choose cards independently",t=>{
+  const g=deal(undefined,0);
+  g.hands=[["♠2","♣10","♠5"],["♠Q","♦J","♠4"],["♣5","♣4","♥A"],["♠3","♦4","♥4"]];
+  const draws=[0.7,0.8,0.2,0.9,0.3];
+  const random=t.mock.method(Math,"random",()=>draws.shift());
+  preparePracticeSale(g,0);
+  advance(g,1800);
+  preparePracticeSale(g,1800);
+  assert.equal(g.phase,"卖");
+  assert.deepEqual(g.sales,{});
+  assert.deepEqual(g.pending,[[],["♠Q"],["♥A"],[]]);
+  preparePracticeSale(g,1900);
+  assert.equal(random.mock.callCount(),5);
+  assert.ok(move(g,0,{action:"ready"},2000,true));
   assert.equal(g.phase,"出牌");
+  assert.deepEqual(Object.keys(g.sales),["♠Q","♥A"]);
 });
 
 test("120s timeout plays one legal card using the bot strategy and resets for the next turn",()=>{
@@ -161,14 +193,21 @@ test("all 52 cards played, 16 scoring cards, new leader gets pig",()=>{
     const card=botCard(g);
     assert.ok(move(g,g.turn,{action:"play",card}));
     seen.add(card);
-    if(n%4===3) advance(g,g.deadline);
+    if(n%4===3){
+      const record=view(g,1).history.at(-1);
+      assert.deepEqual(record.plays,g.trick);
+      assert.equal(record.winner,g.turn);
+      advance(g,g.deadline);
+    }
   }
   assert.equal(seen.size,52);
-  assert.equal(g.pile.flat().length,16);
+  assert.deepEqual(g.history.flatMap(row=>row.plays.map(p=>p.card)),[...seen]);
+  assert.deepEqual(g.pile.flat().sort(),[...ranks.map(r=>"♥"+r),"♠Q","♦J","♣10"].sort());
   assert.equal(g.phase,"结算");
   for(const i of seats) assert.equal(liveScore(g,i).total,g.totals[i]);
   const next=deal(g);
   assert.deepEqual(next.totals,g.totals);
+  assert.deepEqual(next.history,[]);
   assert.ok(g.pile[next.turn].includes("♠Q"));
 });
 test("simultaneous losses and sweep independently finish the match",()=>{

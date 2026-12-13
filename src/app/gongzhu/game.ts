@@ -14,7 +14,7 @@ export type Phase = "天"|"发牌"|"地"|"卖"|"出牌"|"收牌"|"结算";
 export type Move = {action:"sell"|"play"|"ready"; card?:string};
 export type Game = {
   hands:string[][]; pile:string[][]; sales:Sales; phase:Phase;
-  turn:number; trick:Play[]; last:Play[]; led:string[]; count:number;
+  turn:number; trick:Play[]; history:{plays:Play[];winner:number}[]; led:string[]; count:number;
   round:number; totals:number[]; results:ReturnType<typeof score>[];
   over:boolean; deadline:number; ready:boolean[]; pending:string[][];
 };
@@ -48,7 +48,7 @@ export function deal(previous?:Game, now=Date.now()):Game {
   const hands = seats.map(i=>deck.filter((_,n)=>n%4===i));
   return {hands,pile:seats.map(()=>[]),sales:{},phase:"天",
     turn:previous?previous.pile.findIndex(p=>p.includes("♠Q")):hands.findIndex(h=>h.includes("♠2")),
-    trick:[],last:[],led:[],count:0,round:(previous?.round??0)+1,totals:previous?.totals.slice()??[0,0,0,0],
+    trick:[],history:[],led:[],count:0,round:(previous?.round??0)+1,totals:previous?.totals.slice()??[0,0,0,0],
     results:[],over:false,deadline:now+saleSeconds.天*1000,ready:seats.map(()=>false),pending:seats.map(()=>[])};
 }
 export function options(g:Game,i:number) {
@@ -83,16 +83,17 @@ function closeSale(g:Game,now:number) {
   g.phase=type==="天"?"发牌":type==="地" && Object.keys(g.sales).length<4?"卖":"出牌";
   g.deadline=now+(g.phase==="发牌"?1800:g.phase==="卖"?saleSeconds.卖*1000:turnSeconds*1000);
 }
-// In practice the three bots sell everything. Only stop for a human choice.
+// In practice, each bot decides once per eligible card in each sale phase.
 // Closing the earth phase can immediately open the ordinary sale phase.
 export function preparePracticeSale(g:Game,now=Date.now()) {
   while(g.phase==="天"||g.phase==="地"||g.phase==="卖"){
     for(const i of [1,2,3]){
-      g.pending[i]=options(g,i);
+      if(g.ready[i]) continue;
+      g.pending[i]=options(g,i).filter(()=>Math.random()<0.5);
       g.ready[i]=true;
     }
-    const forced=g.phase==="卖"&&Object.keys(g.sales).length+g.pending.flat().length===3;
-    if(!forced&&options(g,0).length) return;
+    // Pending bot choices are simultaneous. Only closeSale can force the fourth card.
+    if(options(g,0).length) return;
     closeSale(g,now);
   }
 }
@@ -106,6 +107,7 @@ export function move(g:Game,i:number,m:Move,now=Date.now(),practice=false) {
     g.deadline=now+turnSeconds*1000;
     if(g.trick.length===4) {
       g.turn=winner(g.trick).seat;
+      g.history.push({plays:g.trick,winner:g.turn});
       g.pile[g.turn].push(...g.trick.map(p=>p.card).filter(c=>special.includes(c)||c[0]==="♥"));
       g.phase="收牌";
       g.deadline=now+1400;
@@ -146,7 +148,6 @@ export function advance(g:Game,now=Date.now()) {
   } else if(g.phase==="收牌") {
     const suit=g.trick[0].card[0];
     if(!g.led.includes(suit)) g.led.push(suit);
-    g.last=g.trick;
     g.trick=[];
     g.count++;
     g.phase="出牌";
