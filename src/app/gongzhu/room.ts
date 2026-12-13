@@ -1,4 +1,3 @@
-import type { DataConnection, Peer } from "peerjs";
 import { advance, botCard, botSale, preparePracticeSale, deal, move, seats, view, type Game, type Move } from "./game";
 
 export type Snapshot = {
@@ -8,26 +7,14 @@ export type Snapshot = {
 export const icons=["皇冠猪","小羊","闪电","红心","魔方","小猫","桃子","锅铲子"];
 const animals=["小猪","小羊","小鹿","小熊"];
 export function room(name:string, avatar:number, invite:string, online:boolean, update:(s:Snapshot)=>void) {
-  let peer:Peer|undefined, host:DataConnection|undefined, stopped=false;
+  let socket:WebSocket|undefined, stopped=false, connected=false;
+  let pulse:ReturnType<typeof setInterval>|undefined, timeout:ReturnType<typeof setTimeout>|undefined;
   let game:Game|null=null, link="", timer:ReturnType<typeof setTimeout>|undefined;
-  let code="", expires=0, revision=0, lastReceived=0;
-  const watches=new Set<ReturnType<typeof setInterval>>();
-  // Closing a mobile tab can leave a WebRTC channel apparently open.
-  function watch(conn:DataConnection,onLost:()=>void){
-    let seen=Date.now();
-    conn.on("data",()=>{seen=Date.now();});
-    function clear(){clearInterval(check);watches.delete(check);}
-    const check=setInterval(()=>{
-      if(!conn.open||Date.now()-seen>15000){
-        clear();
-        onLost();
-        conn.close();
-      } else conn.send("pulse");
-    },3000);
-    watches.add(check);
-    conn.on("close",clear);
+  let expires=0, revision=0, lastReceived=0;
+  const connections=new Map<number,number>();
+  function post(message:object){
+    if(socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify(message));
   }
-  const connections=new Map<number,DataConnection>();
   const names=[name||animals[0],"","",""];
   const avatars=[avatar,1,2,3];
   const bots=[false,true,true,true];
@@ -41,16 +28,15 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
     stopped=true;
     clearTimeout(timer);
     clearTimeout(timeout);
-    watches.forEach(clearInterval);
-    peer?.destroy();
+    clearInterval(pulse);
+    socket?.close();
   }
-  const timeout=setTimeout(()=>fail("连接超时，请检查网络或重新开房。"),18000);
   function publish(only?:number) {
     for(const i of seats) {
       if(bots[i] || (only!==undefined&&only!==i)) continue;
       const snap={me:i,names:[...names],avatars:[...avatars],bots:[...bots],prepared:[...prepared],game:game?view(game,i):null,link:i?"":link,expires};
       if(i===0) update(structuredClone(snap));
-      else connections.get(i)?.send({...snap,revision,remaining:game?game.deadline-Date.now():0});
+      else post({type:"state",id:connections.get(i),state:{...snap,revision,remaining:game?game.deadline-Date.now():0}});
     }
   }
   function schedule() {
@@ -95,6 +81,7 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
   }
   function start() {
     if(stopped||invite||(game&&game.phase!=="结算")||seats.some(i=>!bots[i]&&!prepared[i])) return;
+    if(online&&!game)post({type:"lock"});
     seats.forEach(i=>{
       if(bots[i]) names[i]=animals[i];
       prepared[i]=i===0;
@@ -103,93 +90,85 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
     game=deal(game&&!game.over?game:undefined);
     schedule();
   }
-  function renew(){
-    code=crypto.randomUUID();
-    expires=Date.now()+5*60*60*1000;
-    link=location.origin+location.pathname+"#"+peer!.id+"."+code;
-  }
-  function refuse(conn:DataConnection,error:string){
-    conn.send({error});
-    setTimeout(()=>conn.close(),600);
+  function leave(i:number){
+    connections.delete(i);
+    bots[i]=true;
+    prepared[i]=false;
+    avatars[i]=i;
+    names[i]=game?animals[i]:"";
+    if(game) schedule();
+    else publish();
   }
   function kick(i:number,expected:string){
-    const conn=connections.get(i);
-    if(game||!conn||names[i]!==expected)return;
-    connections.delete(i);
-    prepared[i]=false;
-    names[i]="";
-    avatars[i]=i;
-    bots[i]=true;
-    renew();
-    refuse(conn,"房主已将你移出牌桌。");
-    publish();
+    const id=connections.get(i);
+    if(game||!id||names[i]!==expected)return;
+    post({type:"kick",id});
+    link="";
+    leave(i);
   }
-  function accept(conn:DataConnection) {
-    conn.on("open",()=>{
-      if(!code||Date.now()>=expires||conn.metadata?.code!==code) return refuse(conn,"邀请已失效，请向房主索取新链接。");
-      const i=bots.indexOf(true);
-      if(game||i<0) return refuse(conn,game?"这桌已经开局了。":"这桌已经坐满了。");
-      const nick=conn.metadata?.name;
-      const icon=conn.metadata?.avatar;
-      avatars[i]=Number.isInteger(icon)&&icon>=0&&icon<icons.length?icon:i;
-      names[i]=(typeof nick==="string"?nick.trim().slice(0,8):"")||animals[i];
-      connections.set(i,conn);
-      bots[i]=false;
-      conn.on("data",data=>{
-        const m=data as Move & {revision:number};
-        if(connections.get(i)===conn && m?.revision===revision) act(i,m);
-      });
-      function leave(){
-        if(stopped||connections.get(i)!==conn) return;
-        connections.delete(i);
-        bots[i]=true;
-        prepared[i]=false;
-        avatars[i]=i;
-        names[i]=game?animals[i]:"";
-        if(game) schedule();
-        else publish();
-      }
-      watch(conn,leave);
-      conn.on("close",leave);
-      conn.on("error",leave);
+  type Message =
+    | {type:"invitation";code:string;ttl:number}
+    | {type:"join";id:number;name:string;avatar:number}
+    | {type:"leave";id:number}
+    | {type:"move";id:number;move:Move & {revision:number}}
+    | {type:"state";state:Snapshot & {remaining:number;revision:number}};
+  function receive(m:Message){
+    if(stopped) return;
+    if(invite){
+      if(m.type!=="state")return;
+      clearTimeout(timeout);
+      const s=m.state;
+      lastReceived=s.revision;
+      if(s.game)s.game.deadline=Date.now()+s.remaining;
+      update(s);
+    } else if(m.type==="invitation"){
+      clearTimeout(timeout);
+      expires=Date.now()+m.ttl*1000;
+      link=location.origin+location.pathname+"#"+m.code;
       publish();
-    });
+    } else if(m.type==="join"){
+      const i=bots.indexOf(true);
+      if(game||i<0)return post({type:"reject",id:m.id});
+      avatars[i]=Number.isInteger(m.avatar)&&m.avatar>=0&&m.avatar<icons.length?m.avatar:i;
+      names[i]=(typeof m.name==="string"?m.name.trim().slice(0,8):"")||animals[i];
+      connections.set(i,m.id);
+      bots[i]=false;
+      publish();
+    } else if(m.type==="leave"||m.type==="move"){
+      const i=seats.find(seat=>connections.get(seat)===m.id);
+      if(i===undefined)return;
+      if(m.type==="leave")leave(i);
+      else if(m.move.revision===revision)act(i,m.move);
+    }
   }
-  async function connect(){
-    const {Peer}=await import("peerjs");
-    if(stopped)return;
-    const p=peer=new Peer();
-    p.on("error",e=>{
-      if(e.type==="peer-unavailable") fail("找不到房间，请确认房主仍在线。");
-      else if(!link&&!host?.open) fail("联机服务连接失败，请换个网络再试。");
-    });
-    if(!invite) p.on("connection",accept);
-    p.on("open",()=>{
-      if(!invite) {
-        clearTimeout(timeout);
-        if(!link) renew();
-        publish();
-        return;
-      }
-      if(host)return;
-      const [id,key]=invite.split(".");
-      host=p.connect(id,{reliable:true,metadata:{name,avatar,code:key}});
-      const channel=host;
-      channel.on("open",()=>watch(channel,()=>fail("与房主的连接已断开。")));
-      host.on("data",data=>{
-        if(data==="pulse")return;
-        clearTimeout(timeout);
-        const s=data as Snapshot & {remaining:number;revision:number};
-        if(s.error) return fail(s.error);
-        lastReceived=s.revision;
-        if(s.game) s.game.deadline=Date.now()+s.remaining;
-        update(s);
-      });
-      host.on("close",()=>fail("与房主的连接已断开。"));
-      host.on("error",()=>fail("与房主的连接出现问题。"));
-    });
+  function connect(){
+    if(invite&&!/^[A-HJ-NP-Z2-9]{8}$/.test(invite))return fail("邀请链接格式已更新，请房主刷新页面后重新开房。");
+    const endpoint=process.env.NEXT_PUBLIC_GONGZHU_RELAY ||
+      (location.protocol==="https:"?"wss://"+location.host+"/gongzhu":"ws://127.0.0.1:8765/gongzhu");
+    const ws=socket=new WebSocket(endpoint);
+    timeout=setTimeout(()=>fail(connected&&invite?"等待房主确认超时，请确认房主页面仍在前台。":"连接牌桌服务超时，请检查网络后重试。"),18000);
+    ws.onopen=()=>{
+      if(stopped)return;
+      connected=true;
+      post(invite?{type:"join",code:invite,name,avatar}:{type:"create"});
+      pulse=setInterval(()=>{if(ws.readyState===WebSocket.OPEN)ws.send("pulse");},4000);
+    };
+    ws.onmessage=e=>receive(JSON.parse(e.data));
+    ws.onclose=e=>{
+      const errors:Record<number,string>={
+        4001:"邀请已失效，请向房主索取新链接。",
+        4002:"这桌已经坐满了。",
+        4003:"房主已将你移出牌桌。",
+        4004:"这桌已经开局了。",
+        4005:"当前 5 桌已满，请稍后再开房，或先玩单人练习。",
+        4006:"房主已离桌，房间已结束。",
+        4008:"操作过于频繁，请稍后再试。"
+      };
+      fail(errors[e.code]||(connected?"联机连接中断，请重新进入大厅。":"无法连接牌桌服务，请检查网络后重试。"));
+    };
   }
-  if(online) connect().catch(()=>fail("无法启动联机，请使用支持 WebRTC 的浏览器。"));
-  else { clearTimeout(timeout);start(); }
-  return {stop,start,kick,refresh(){if(!invite&&link&&!game){renew();publish();}},send(m:Move){if(invite)host?.send({...m,revision:lastReceived});else act(0,m);}};
+  if(online){
+    try{connect();}catch{fail("无法启动联机，请检查牌桌服务地址。");}
+  }else start();
+  return {stop,start,kick,refresh(){if(!invite&&link&&!game)post({type:"renew"});},send(m:Move){if(invite)post({...m,revision:lastReceived});else act(0,m);}};
 }

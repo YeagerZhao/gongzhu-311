@@ -367,7 +367,7 @@ export default function Table() {
   const session=useRef<ReturnType<typeof room>|null>(null);
   useEffect(()=>{
     const id=location.hash.slice(1);
-    if(/^[a-z0-9-]{20,64}\.[a-z0-9-]{36}$/i.test(id)) setInvite(id);
+    if(id)setInvite(id.toUpperCase());
     return ()=>session.current?.stop();
   },[]);
   function launch(online:boolean){
@@ -409,9 +409,9 @@ export default function Table() {
       <div className="chairs">{snap.names.map((n,i)=><span key={i}>{n?<Seal seat={snap.avatars[i]}/>:<span className="empty-seat" aria-hidden="true">＋</span>}{n||"空位"}{i===snap.me?" · 我":""}<small>{i===0?"房主":!n?"等待加入":snap.prepared[i]?"已准备":"未准备"}</small>
         {!snap.me&&i>0&&n&&<button onClick={()=>{choose({seat:i,name:n});open("kick");}}>移出</button>}</span>)}</div>
       {!snap.me&&<div className="validity">{expired?"邀请已过期，已入座玩家不受影响":"链接有效 5 小时 · "+new Date(snap.expires).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})+" 失效"}</div>}
-      {!snap.me&&!expired&&<input readOnly aria-label="邀请链接" onFocus={e=>e.target.select()} value={snap.link}/>}
+      {!snap.me&&!expired&&<input readOnly className="invite-link" aria-label="邀请链接" onFocus={e=>e.target.select()} value={snap.link}/>}
       <div className="actions">{!snap.me&&expired&&<button onClick={()=>{session.current?.refresh();copy(false);}}>生成新链接</button>}
-      {!snap.me&&!expired&&<button onClick={async()=>{try{await navigator.clipboard.writeText(snap.link);copy(true);}catch{document.querySelector("input")?.select();}}}>{copied?"已复制":"复制邀请链接"}</button>}
+      {!snap.me&&!expired&&<button disabled={!snap.link} onClick={async()=>{try{await navigator.clipboard.writeText(snap.link);copy(true);}catch{document.querySelector("input")?.select();}}}>{copied?"已复制":"复制邀请链接"}</button>}
       {session.current&&<Ready s={snap} session={session.current}/>}</div>
       <p>{snap.me?"等待房主发牌。":"请保持本页在前台，房主离桌会结束房间。"}</p>
     </section>}
