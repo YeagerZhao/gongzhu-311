@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deal, move, advance, legal, view, score, liveScore, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
+import {deal, move, advance, legal, view, score, liveScore, choosePracticeSale, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
 
 test("score including zero hearts, stacked multipliers and sweep",()=>{
   const all=ranks.map(r=>"♥"+r);
@@ -38,6 +38,47 @@ test("live scores include sale values and transformer, then reverse all hearts a
   assert.equal(liveScore(g,1).total,120);
   g.pile[1].push("♥2");
   assert.deepEqual(liveScore(g,1),{round:6400,total:6520,tag:"全红"});
+});
+
+test("practice skips idle clocks and sells every eligible bot card at the right tier",()=>{
+  const g=deal();
+  g.hands=[["♠2","♣3","♦5"],["♠Q","♣5","♥5"],["♠3","♣10","♥A"],["♠4","♦J","♦6"]];
+  preparePracticeSale(g,100);
+  assert.equal(g.phase,"发牌");
+  assert.equal(g.deadline,1900);
+  assert.equal(g.sales["♠Q"].type,"天");
+  advance(g,1900);preparePracticeSale(g,1900);
+  assert.equal(g.phase,"出牌");
+  assert.equal(g.sales["♥A"].type,"地");
+  assert.equal(g.sales["♣10"].type,"卖");
+  assert.equal(g.sales["♦J"].type,"卖");
+  assert.equal(g.deadline,121900);
+});
+
+test("practice preserves the human's 5s choice, passes, and the forced fourth sale",()=>{
+  const g=deal(undefined,0);
+  g.hands=[["♦J","♠3","♥A"],["♠Q","♣5","♥5"],["♠4","♠5","♣10"],["♣4","♥6","♦5"]];
+  preparePracticeSale(g,0);
+  assert.equal(g.phase,"天");
+  assert.equal(g.deadline,5000);
+  assert.ok(choosePracticeSale(g,{action:"ready"},50));
+  assert.equal(g.deadline,1850);
+  assert.equal(g.sales["♦J"],undefined);
+  advance(g,1850);preparePracticeSale(g,1850);
+  assert.equal(g.phase,"地");
+  assert.ok(choosePracticeSale(g,{action:"sell",card:"♥A"},2000));
+  assert.equal(g.sales["♥A"].factor,4);
+  assert.equal(g.sales["♦J"].type,"强");
+  assert.equal(g.phase,"出牌");
+});
+
+test("practice doesn't ask to sell the only remaining ordinary card when it is forced",()=>{
+  const g=deal();
+  g.phase="卖";
+  g.hands=[["♠Q"],["♥A"],["♦J"],["♣10"]];
+  preparePracticeSale(g);
+  assert.equal(g.sales["♠Q"].type,"强");
+  assert.equal(g.phase,"出牌");
 });
 
 test("120s timeout plays one legal card using the bot strategy and resets for the next turn",()=>{

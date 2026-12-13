@@ -1,5 +1,5 @@
 import type { DataConnection, Peer } from "peerjs";
-import { advance, botCard, botSale, deal, move, seats, view, type Game, type Move } from "./game";
+import { advance, botCard, botSale, choosePracticeSale, preparePracticeSale, deal, move, seats, view, type Game, type Move } from "./game";
 
 export type Snapshot = {
   me:number; names:string[]; avatars:number[]; bots:boolean[]; game:Game|null; link:string; expires:number;
@@ -58,7 +58,8 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
     const g=game;
     if(!g || stopped) return;
     if(["天","地","卖"].includes(g.phase)) {
-      for(const i of seats) if(bots[i]&&!g.ready[i]) botSale(g,i);
+      if(!online) preparePracticeSale(g);
+      else for(const i of seats) if(bots[i]&&!g.ready[i]) botSale(g,i);
     }
     // Stamp each turn so a late packet cannot play into the next trick.
     if(g.phase==="出牌") revision++;
@@ -85,6 +86,10 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
     if(game.phase==="出牌"&&now>=game.deadline){
       advance(game,now);
       schedule();
+      return;
+    }
+    if(!online&&(game.phase==="天"||game.phase==="地")){
+      if(choosePracticeSale(game,m,now)) schedule();
       return;
     }
     if(!move(game,i,m,now))return;

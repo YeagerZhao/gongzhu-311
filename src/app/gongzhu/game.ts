@@ -82,6 +82,29 @@ function closeSale(g:Game,now:number) {
   g.phase=type==="天"?"发牌":type==="地" && Object.keys(g.sales).length<4?"卖":"出牌";
   g.deadline=now+(g.phase==="发牌"?1800:g.phase==="卖"?15000:turnSeconds*1000);
 }
+// In practice the three bots sell everything. Only stop for a human choice.
+// Closing the earth phase can immediately open the ordinary sale phase.
+export function preparePracticeSale(g:Game,now=Date.now()) {
+  while(g.phase==="天"||g.phase==="地"||g.phase==="卖"){
+    for(const i of [1,2,3]){
+      g.pending[i]=options(g,i);
+      g.ready[i]=true;
+    }
+    const forced=g.phase==="卖"&&Object.keys(g.sales).length+g.pending.flat().length===3;
+    if(!forced&&options(g,0).length) return;
+    closeSale(g,now);
+  }
+}
+
+export function choosePracticeSale(g:Game,m:Move,now=Date.now()) {
+  if(g.phase!=="天"&&g.phase!=="地") return false;
+  const [card]=options(g,0);
+  if(!card||now>=g.deadline) return false;
+  if(m.action==="sell"&&m.card===card) g.pending[0]=[card];
+  else if(m.action!=="ready") return false;
+  closeSale(g,now);
+  return true;
+}
 export function move(g:Game,i:number,m:Move,now=Date.now()) {
   const c=m?.card;
   if(g.phase==="出牌" && i===g.turn && m?.action==="play" && c && legal(g).includes(c)) {
