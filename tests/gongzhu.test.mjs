@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deal, move, advance, legal, view, score, liveScore, choosePracticeSale, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
+import {deal, move, advance, legal, view, score, liveScore, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
 
 test("score including zero hearts, stacked multipliers and sweep",()=>{
   const all=ranks.map(r=>"♥"+r);
@@ -55,18 +55,19 @@ test("practice skips idle clocks and sells every eligible bot card at the right 
   assert.equal(g.deadline,121900);
 });
 
-test("practice preserves the human's 5s choice, passes, and the forced fourth sale",()=>{
+test("practice offers 5s heaven and 10s earth choices, passes, and the forced fourth sale",()=>{
   const g=deal(undefined,0);
   g.hands=[["♦J","♠3","♥A"],["♠Q","♣5","♥5"],["♠4","♠5","♣10"],["♣4","♥6","♦5"]];
   preparePracticeSale(g,0);
   assert.equal(g.phase,"天");
   assert.equal(g.deadline,5000);
-  assert.ok(choosePracticeSale(g,{action:"ready"},50));
+  assert.ok(move(g,0,{action:"ready"},50,true));
   assert.equal(g.deadline,1850);
   assert.equal(g.sales["♦J"],undefined);
   advance(g,1850);preparePracticeSale(g,1850);
   assert.equal(g.phase,"地");
-  assert.ok(choosePracticeSale(g,{action:"sell",card:"♥A"},2000));
+  assert.equal(g.deadline,11850);
+  assert.ok(move(g,0,{action:"sell",card:"♥A"},2000,true));
   assert.equal(g.sales["♥A"].factor,4);
   assert.equal(g.sales["♦J"].type,"强");
   assert.equal(g.phase,"出牌");
@@ -122,6 +123,9 @@ test("private first cards, simultaneous clocks and forced fourth hidden until de
   const v=view(g,3);
   assert.deepEqual(v.hands,[[""],[""],[""],["♥2"]]);
   assert.equal(v.turn,-1);
+  assert.equal(move(g,0,{action:"ready"}),false);
+  assert.equal(g.phase,"天");
+  assert.deepEqual(v.ready,[false,false,false,false]);
   assert.deepEqual(v.pending.flat(),[]);
   advance(g,g.deadline-1);assert.equal(g.phase,"天");
   advance(g,g.deadline);assert.equal(g.phase,"发牌");

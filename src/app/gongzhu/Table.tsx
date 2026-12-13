@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { legal, liveScore, options, rank, seats, sortHand, turnSeconds, type Game, type Sale } from "./game";
+import { legal, liveScore, options, rank, seats, sortHand, saleSeconds, turnSeconds, type Game, type Sale } from "./game";
 import { icons, room, type Snapshot } from "./room";
 import { Court } from "./Court";
 
@@ -103,8 +103,8 @@ function Rules(){
     <p>房主复制链接给好友，链接有效期 5 小时。玩家入座后点准备，房主等所有人准备好再开局。发牌前房主可移出玩家并更换链接。房主离开会散桌，其他人中途离开由电脑接管。每局结束后重新准备。</p>
     <h3>先卖牌</h3>
     <p><span className="chip" data-tier="天">金色</span> 表示天牌，<span className="chip" data-tier="地">紫色</span> 表示地牌。姓名下的数字表示卖牌后的分值或倍数，实际得分由收牌者获得。</p>
-    <p>单人练习中，电脑有牌就卖。你没有可卖的牌时自动跳过。天牌、地牌点牌即卖，也可以点「不卖」继续。好友房四家同步倒计时。</p>
-    <p>第一张是天牌，最后一张是地牌。最多 5 秒决定是否卖出特殊牌，卖出按 4 倍计算。发完可再卖未卖过的特殊牌，普通卖按 2 倍。选中即可，倒计时结束自动提交。三张已卖，剩下一张强制按 2 倍卖出。</p>
+    <p>单人练习中，电脑有牌就卖。你没有可卖的牌时自动跳过。天牌、地牌直接点「卖出」或「不卖」，无需选中手牌。好友房四家同步倒计时。</p>
+    <p>第一张天牌有 {saleSeconds.天} 秒，最后一张地牌有 {saleSeconds.地} 秒。超时默认不卖，卖出按 4 倍计算。发完可再卖未卖过的特殊牌，普通卖按 2 倍。选中即可，倒计时结束自动提交。三张已卖，剩下一张强制按 2 倍卖出。</p>
     <table><thead><tr><th>特殊牌</th><th>原值</th><th>普通卖</th><th>天 / 地</th></tr></thead>
     <tbody>{[["♠Q 猪","−100","−200","−400"],["♦J 羊","+100","+200","+400"],["♣10 变压器","×2","×4","×8"],["♥A 全部红桃","×1","×2","×4"]].map(line=><tr key={line[0]}>{line.map((t,i)=><td key={t}>{i===0?<><Mark c={t.split(" ")[0]}/>{t.split(" ")[1]}</>:t}</td>)}</tr>)}</tbody></table>
     <h3>跟牌与垫牌</h3>
@@ -170,10 +170,11 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
     const timer=setInterval(()=>tick(Date.now()),80);
     return ()=>clearInterval(timer);
   },[timed]);
-  const left=Math.min(g.phase==="卖"?15000:5000,Math.max(0,g.deadline-now));
+  const duration=(g.phase==="天"||g.phase==="地"||g.phase==="卖")?saleSeconds[g.phase]*1000:0;
+  const left=Math.min(duration,Math.max(0,g.deadline-now));
   const available=options(g,me);
   const selling=timed&&g.phase!=="发牌";
-  const quickSale=me===0&&!s.link&&(g.phase==="天"||g.phase==="地");
+  const quickSale=(g.phase==="天"||g.phase==="地")&&available.length>0&&!g.ready[me];
   const mine=g.phase==="出牌"&&g.turn===me;
   const playable=mine?legal(g):[];
   const cards=g.hands[me];
@@ -208,9 +209,9 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
       })}
       <div className="arena">{timed?<div className="auction">
         <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
-        {selling&&<><div className="clock"><progress max={g.phase==="卖"?15000:5000} value={left}/> {Math.ceil(left/1000)} 秒</div>
-        <p>{g.ready[me]?"已确认，等待其他玩家":!available.length?"没有可卖的牌":available.map(c=><Mark key={c} c={c}/>)}</p>
-        {!!available.length&&!g.ready[me]&&<p>{quickSale?"点牌即卖，超时不卖":g.pending[me].length?<>已选 {g.pending[me].map(c=><Mark key={c} c={c}/>)}，再点取消</>:"点选要卖的牌，超时提交"}</p>}</>}
+        {selling&&<><div className="clock"><progress max={duration} value={left}/> {Math.ceil(left/1000)} 秒</div>
+        <p>{g.ready[me]?(g.pending[me].length?"已确认卖出":"已确认不卖"):!available.length?"没有可卖的牌":available.map(c=><Mark key={c} c={c}/>)}</p>
+        {!!available.length&&!g.ready[me]&&<p>{quickSale?"直接点下方按钮，超时不卖":g.pending[me].length?<>已选 {g.pending[me].map(c=><Mark key={c} c={c}/>)}，再点取消</>:"点选要卖的牌，超时提交"}</p>}</>}
       </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{!g.trick.length&&<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
     </div>
     <div className="controls" aria-live="polite">
@@ -224,12 +225,12 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
     </div>
     <div className="hand" aria-label="我的手牌">
       {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{
-        const enabled=selling?!g.ready[me]&&available.includes(c):playable.includes(c);
-        const selected=mine?pick===c:g.pending[me].includes(c);
-        const offer=available.includes(c)&&(!g.ready[me]||selected);
+        const enabled=selling?g.phase==="卖"&&!g.ready[me]&&available.includes(c):playable.includes(c);
+        const selected=mine?pick===c:g.phase==="卖"&&g.pending[me].includes(c);
+        const offer=available.includes(c)&&(!g.ready[me]||g.pending[me].includes(c));
         const tier=g.sales[c]?.type??(offer&&(g.phase==="天"||g.phase==="地")?g.phase:undefined);
         return <button key={c} aria-label={c} aria-pressed={selected} disabled={!enabled}
-          className={(selected?"selected ":"")+(enabled?"enabled ":"")+((mine||selling&&available.length)&&!enabled?"dim":"")}
+          className={(selected?"selected ":"")+(enabled?"enabled ":"")+((mine||selling&&available.length)&&!enabled&&!offer?"dim":"")}
           onClick={()=>selling?session.send({action:"sell",card:c}):select({trick:g.count,card:selected?"":c})}>
           <Card c={c} tier={tier}/>
         </button>;
