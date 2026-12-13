@@ -137,6 +137,9 @@ export function move(g:Game,i:number,m:Move,now=Date.now(),practice=false) {
   }
   return false;
 }
+export function wonMatch(g:Game,i:number) {
+  return g.totals[i]>=1000 || g.results[i]?.tag==="大齐";
+}
 export function advance(g:Game,now=Date.now()) {
   if(now<g.deadline) return;
   if(g.phase==="出牌") {
@@ -156,7 +159,7 @@ export function advance(g:Game,now=Date.now()) {
       g.phase="结算";
       g.results=g.pile.map(cards=>score(cards,g.sales));
       g.totals=g.totals.map((n,i)=>n+g.results[i].points);
-      g.over=g.totals.some(n=>n<=-1000)||g.results.some(r=>r.tag==="大齐");
+      g.over=seats.some(i=>g.totals[i]<=-1000||wonMatch(g,i));
     }
   } else closeSale(g,now);
 }

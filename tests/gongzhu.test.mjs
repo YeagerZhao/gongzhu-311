@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deal, move, advance, legal, view, score, liveScore, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
+import {deal, move, advance, legal, view, score, wonMatch, liveScore, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
 
 test("score including zero hearts, stacked multipliers and sweep",()=>{
   const all=ranks.map(r=>"♥"+r);
@@ -210,6 +210,20 @@ test("all 52 cards played, 16 scoring cards, new leader gets pig",()=>{
   assert.deepEqual(next.history,[]);
   assert.ok(g.pile[next.turn].includes("♠Q"));
 });
+test("settle the positive threshold only after trick 13, retaining simultaneous losers",()=>{
+  for(const [before,other,over] of [[890,0,false],[900,0,true],[910,-900,true]]) {
+    const g=deal();
+    Object.assign(g,{phase:"出牌",turn:0,count:12,totals:[before,other,0,0]});
+    g.pile[1]=["♠Q"];
+    g.hands=[["♦A"],["♦J"],["♦5"],["♦6"]];
+    for(const i of seats) move(g,i,{action:"play",card:g.hands[i][0]});
+    assert.equal(g.over,false);
+    advance(g,g.deadline);
+    assert.equal(g.over,over);
+    assert.equal(wonMatch(g,0),over);
+    assert.deepEqual(g.totals,[before+100,other-100,0,0]);
+  }
+});
 test("simultaneous losses and sweep independently finish the match",()=>{
   for(const sweep of [false,true]){
     const g=deal();
@@ -220,7 +234,7 @@ test("simultaneous losses and sweep independently finish the match",()=>{
     for(const i of seats) move(g,i,{action:"play",card:g.hands[i][0]});
     advance(g,g.deadline);
     assert.ok(g.over);
-    if(sweep) assert.equal(g.results[1].tag,"大齐");
+    if(sweep) {assert.equal(g.results[1].tag,"大齐");assert.ok(wonMatch(g,1));}
     else assert.deepEqual(g.totals,[-1000,-1020,0,0]);
   }
 });
