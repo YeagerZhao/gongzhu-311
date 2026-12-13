@@ -61,7 +61,7 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .player .seal{grid-row:2/5;grid-column:1;align-self:center}
 .gz .player .sold,.gz .player .collected{grid-column:1/-1;max-width:100%;display:flex;flex-wrap:wrap;justify-content:center}
 .gz .player .sold{grid-row:1;gap:3px;margin-bottom:4px;flex-wrap:nowrap}
-.gz .sold .sale-wrap{min-width:0}
+.gz .sold .sale-wrap{min-width:0;position:static}
 .gz .sold button.sale{width:100%}
 .gz .sold .mini-card{min-width:0}
 .gz .player .sold>span:first-child{flex:none}
@@ -107,8 +107,18 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .sale-effect{display:none;position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);background:#062622;color:#ffdf93;border:1px solid #e8bd6a;border-radius:6px;box-shadow:0 3px 9px #001a19b0;padding:4px 7px;white-space:nowrap;font-size:13px;line-height:1.3;pointer-events:none}
 .gz .sale:is([aria-expanded=true],:focus-visible)+.sale-effect{display:block}
 @media(hover:hover){.gz .sale:hover+.sale-effect{display:block}}
-.gz .left .sale-effect{left:0;transform:none}
-.gz .right .sale-effect{left:auto;right:0;transform:none}
+/* On the table the seat, not the individual card, anchors the hint. */
+.gz .sold .sale-effect{top:auto;bottom:calc(100% + 5px);padding:3px 6px;font-size:12px;z-index:3}
+@media(hover:hover){.gz .sold:has(.sale:hover) .sale:not(:hover)+.sale-effect{display:none}}
+@media(orientation:portrait),(min-height:601px){
+ .gz .field .player:is(.top,.self):has(.sale){margin-top:28px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ .gz .sold .sale-effect{bottom:calc(100% + 4px);padding:2px 5px;font-size:11px}
+ .gz .field:has(.right .sale)>.turn-clock{right:22%}
+ .gz .field:has(.left .sale) .stamp{top:auto;bottom:0}
+ .gz .field .player:is(.self,.top){padding-block:2px}
+}
 .gz .chip:is([data-tier="天"],[data-tier="地"]){background:var(--tint)}
 .gz .auction h2[data-tier]{color:var(--tint,var(--gold));text-shadow:0 0 14px var(--halo,transparent)}
 .gz :is(.chip,.card):is([data-tier="天"],[data-tier="地"]){box-shadow:0 0 0 1px var(--rim),0 0 10px var(--halo)}
@@ -393,6 +403,7 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .chip.mini-card{height:23px;font-size:10px}
  .gz .player{padding:3px 2px}
  .gz .player:is(.left,.right){top:46%}
+ .gz .player:is(.left,.right):has(.sale){top:64px;bottom:52px;height:fit-content;margin-block:auto;transform:none}
  .gz .player .seal{width:23px;height:23px}
 }
 @media(prefers-reduced-motion:reduce){.gz *{animation:none!important;transition:none!important}}
