@@ -5,7 +5,7 @@ export type Snapshot = {
   me:number; names:string[]; avatars:number[]; bots:boolean[]; game:Game|null; link:string; expires:number;
   prepared:boolean[]; error?:string;
 };
-export const icons=["皇冠猪","小羊","闪电","红心","黑桃","梅花","魔方","仓鼠","桃子","锅铲子"];
+export const icons=["皇冠猪","小羊","闪电","红心","魔方","小猫","桃子","锅铲子"];
 const animals=["小猪","小羊","小鹿","小熊"];
 export function room(name:string, avatar:number, invite:string, online:boolean, update:(s:Snapshot)=>void) {
   let peer:Peer|undefined, host:DataConnection|undefined, stopped=false;

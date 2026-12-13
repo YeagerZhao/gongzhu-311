@@ -16,32 +16,33 @@ function Seal({seat}:{seat:number}) {
     <circle r="52" fill="#0c3530" stroke="#d5ab66" strokeWidth="3"/>
     {seat<2?<use href={"/gongzhu.svg#"+(seat===0?"pig":"sheep")} transform="translate(0 8) scale(.82)"/>:
     seat===2?<path d="M8-38L-24 5H-4L-10 38 24-5H4Z" fill="#ffcd72" stroke="#fff2c6" strokeWidth="2"/>:
-    seat===6?<g stroke="#16302e" strokeWidth="2.7" strokeLinejoin="round">
+    seat===4?<g stroke="#16302e" strokeWidth="2.7" strokeLinejoin="round">
       <path fill="#ffd957" d="M0-42L37-23 0-3-37-23Z"/><path fill="#e6543f" d="M-37-23L0-3V42L-37 20Z"/>
       <path fill="#58bdeb" d="M0-3L37-23V20L0 42Z"/>
       <path fill="none" d="M-25-29L12-10V35M-12-36L25-16V28M25-29L-12-10V35M12-36L-25-16V28M-37-9L0 12 37-9M-37 6L0 27 37 6"/>
     </g>:
-    seat===7?<g stroke="#593225" strokeWidth="2.7">
-      {[-25,25].map(x=><g key={x}><circle cx={x} cy="-22" r="13" fill="#eaa055"/><circle cx={x} cy="-22" r="7" fill="#f09488"/></g>)}
-      <path d="M-35 0C-35-44 35-44 35 0C54 42-54 42-35 0Z" fill="#efaf60"/>
-      <path fill="#fff3d9" stroke="none" d="M-36 5Q-9 11-6-20Q0-30 6-20Q9 11 36 5C46 38-46 38-36 5Z"/>
+    seat===5?<g stroke="#593225" strokeWidth="2.7">
+      <path d="M-35 0L-33-36Q-31-40-12-24Q0-28 12-24Q31-40 33-36L35 0C47 43-47 43-35 0Z" fill="#f3a455"/>
+      <path d="M-28-15L-27-29-17-21ZM28-15L27-29 17-21Z" fill="#f68181" stroke="none"/>
+      <path d="M-9-23L-7-14M0-24V-16M9-23L7-14" stroke="#a94721" strokeLinecap="round" strokeWidth="4"/>
+      <path fill="#fff3d9" stroke="none" d="M-34 8Q-8 8 0-1Q8 8 34 8C31 37-31 37-34 8Z"/>
+      <path d="M-21 8L-43 4M-21 12L-42 18M21 8L43 4M21 12L42 18" stroke="#532917" strokeWidth="2.5" strokeLinecap="round"/>
       {[-17,17].map(x=><circle key={x} cx={x} cy="-3" r="4" fill="#2f201c"/>)}
       <path d="M-5 6H5L0 11Z" fill="#ee7976"/><path d="M-9 14Q-5 19 0 12Q5 19 9 14" fill="none"/>
     </g>:
-    seat===8?<g strokeWidth="2.4" strokeLinejoin="round">
+    seat===6?<g strokeWidth="2.4" strokeLinejoin="round">
       <path d="M1-17Q7-43 37-35Q24-13 1-17M1-17Q-8-38-29-36Q-24-19 1-17" fill="#7ec477" stroke="#225738"/>
       <path d="M0 39C-70 5-27-41 0-18C27-41 70 5 0 39Z" fill="#ffad95" stroke="#a04444"/>
       <path d="M0-18Q19-6 3 22" stroke="#d26064" fill="none"/>
       <path d="M-25 0Q-24-8-17-11" stroke="#fff2cb" strokeWidth="6" strokeLinecap="round"/>
     </g>:
-    seat===9?<g transform="rotate(36)">
+    seat===7?<g transform="rotate(36)">
       <rect x="-5" y="-19" width="10" height="58" rx="4" fill="#a9bdc5"/>
       <rect x="-8" y="8" width="16" height="37" rx="6" fill="#de8347" stroke="#622f22" strokeWidth="2"/>
       <circle cy="36" r="3" fill="#552b1f"/>
       <path d="M-23-42H23L21-14Q18-5 5-4H-5Q-18-5-21-14Z" fill="#e5eef0" stroke="#799198" strokeWidth="2"/>
       <path d="M-11-33V-15M0-33V-15M11-33V-15" stroke="#38534f" strokeWidth="5" strokeLinecap="round"/>
     </g>:
-    seat>3?<text x="0" y="26" textAnchor="middle" fontSize="82" fontFamily="Georgia,serif" fill="#ffe2a3">{seat===4?"♠":"♣"}</text>:
     <path d="M0 32C-69-14-23-45 0-20C23-45 69-14 0 32Z" fill="#e75d50" stroke="#ffc77b" strokeWidth="3"/>}
   </svg>;
 }

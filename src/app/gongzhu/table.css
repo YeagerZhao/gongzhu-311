@@ -35,9 +35,9 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .seal{display:block;width:40px;height:40px;flex:none}
 .gz .chairs .seal,.gz .empty-seat{display:grid;place-items:center;margin:0 auto 8px;width:54px;height:54px}
 .gz .empty-seat{border-radius:50%;border:1px dashed #eacb8380;color:#eacb8380;font-size:24px}
-.gz .avatars{margin:14px auto 20px;display:grid;grid-template-columns:repeat(10,auto);justify-content:space-between;max-width:570px;width:92%;gap:6px}
+.gz .avatars{margin:14px auto 20px;display:grid;grid-template-columns:repeat(8,auto);justify-content:space-between;max-width:462px;width:92%;gap:6px}
 @media(max-width:630px) and (orientation:portrait){
- .gz .avatars{max-width:286px;grid-template-columns:repeat(5,auto)}
+ .gz .avatars{max-width:235px;grid-template-columns:repeat(4,auto)}
  .gz .lobby .art{max-width:41dvh}
  .gz .lobby .ornament{margin:6px auto}
  .gz .lobby p{margin:8px auto 14px}
