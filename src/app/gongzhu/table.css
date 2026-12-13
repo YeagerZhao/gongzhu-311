@@ -60,7 +60,11 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .stamp{letter-spacing:.03em}
 .gz .player .seal{grid-row:2/5;grid-column:1;align-self:center}
 .gz .player .sold,.gz .player .collected{grid-column:1/-1;max-width:100%;display:flex;flex-wrap:wrap;justify-content:center}
-.gz .player .sold{grid-row:1;gap:4px;margin-bottom:4px}
+.gz .player .sold{grid-row:1;gap:3px;margin-bottom:4px;flex-wrap:nowrap}
+.gz .sold .sale-wrap{min-width:0}
+.gz .sold button.sale{width:100%}
+.gz .sold .mini-card{min-width:0}
+.gz .player .sold>span:first-child{flex:none}
 .gz .player .sold:empty{margin:0}
 .gz .player .collected{gap:3px;margin-top:5px}
 .gz .player :is(.sold,.collected){align-items:center}
@@ -70,7 +74,6 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .player .score-total.danger{color:#ff9490;text-shadow:0 0 7px #ef2828aa;animation:score-warning 2.8s infinite}
 @keyframes score-warning{0%,14%,100%{transform:none}3%,9%{transform:translateX(-2px) rotate(-2deg)}6%,12%{transform:translateX(2px) rotate(2deg)}}
 .gz .actions button,.gz .controls button{font-weight:700;letter-spacing:.05em}
-.gz .player.active b:before{content:"◆ ";font-size:.75em}
 .gz .lobby p{letter-spacing:.04em}
 .gz .waiting h1,.gz .result h1{font-size:clamp(27px,4.2vw,46px)}
 .gz .lobby input,.gz .actions{max-width:360px;width:92%}
@@ -87,7 +90,9 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .field:before{content:"";position:absolute;inset:7% 6%;border-radius:45%;border:2px solid #e5bf6733;outline:1px solid #e5bf672d;outline-offset:6px}
 .gz .stamp{position:absolute;top:0;display:flex;gap:10px;flex-wrap:wrap;max-width:22%;justify-content:flex-start;left:3%;color:#d7e6d7;font-size:14px}
 .gz .player{position:absolute;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:7px;justify-items:center;border:1px solid #d1c48836;background:#072e2ad9;border-radius:15px;min-width:132px;padding:8px 12px;max-width:22%;min-height:0}
-.gz .player b{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gz .seat-name{max-width:100%;min-width:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 4px}
+.gz .seat-name b{overflow-wrap:anywhere}
+.gz .seat-name small{font-size:10px;line-height:1.35;white-space:nowrap;border-radius:3px;padding:0 3px;color:#c6e7d9;background:#abded71a}
 .gz .player>span{font-size:13px;color:#c4ddd2}
 .gz .player.active{border-color:#ffda8c;box-shadow:0 0 14px #ffe17e36;color:var(--gold)}
 .gz .player .score-total{font-weight:750;color:#ffdf92;font-size:15px;animation:score-in .38s ease-out}
@@ -377,7 +382,9 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .sale .mini-card,.gz .pile-item{width:18px}
  .gz .player :is(.sold,.collected)>span:first-child{font-size:10px}
  .gz .player .collected{gap:2px;margin-top:3px}
- .gz .player .sold{margin-bottom:3px}
+ .gz .sold .sale-wrap .mini-card{font-size:10px}
+ .gz .player:is(.left,.right) .sold:has(.sale-wrap:nth-child(5)) .mini-card span{transform:scaleX(.83)}
+ .gz .player .sold{margin-bottom:3px;gap:1px}
 }
 @media(orientation:portrait) and (max-width:760px){
  .gz .player:is(.left,.right) .seal{grid-row:2}

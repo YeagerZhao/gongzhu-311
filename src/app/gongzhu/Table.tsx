@@ -66,7 +66,7 @@ function Collected({g,seat}:{g:Game;seat:number}) {
   const cards=sortHand(g.pile[seat]);
   if(!cards.length)return null;
   return <span className="pile-cards">
-    {[cards.slice(0,8),cards.slice(8)].map((row,i)=>row.length>0&&<span className="pile-line" key={i}>
+    {Array.from({length:Math.ceil(cards.length/6)},(_,i)=>cards.slice(i*6,i*6+6)).map((row,i)=><span className="pile-line" key={i}>
       {row.map(c=><span key={c} className="pile-item">
         <MiniCard c={c} sale={g.sales[c]}/>
       </span>)}
@@ -288,11 +288,12 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
         const sold=Object.entries(g.sales).filter(([,x])=>x.owner===i);
         return <div className={"player "+pos+(i===g.turn?" active":"")} key={i}>
           <button className="seat-ledger" onClick={ledger} aria-label={"查看"+names[i]+"的计分区"}/>
-          <span className="sold">{!!sold.length&&<span>卖牌</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} played={played.has(c)}/>)}</span>
-          <Seal seat={s.avatars[i]}/><b>{names[i]}{i===me?" · 我":bots[i]?" · 电脑":""}</b>
+          <span className="sold">{!!sold.length&&<span aria-label="卖牌">卖</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} played={played.has(c)}/>)}</span>
+          <Seal seat={s.avatars[i]}/>
+          <div className="seat-name"><b>{names[i]}</b>{(i===me||bots[i])&&<small>{i===me?"我":"电脑"}</small>}</div>
           <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
           <span className="score-round">本局 {points(round)}</span>
-          {i!==me&&!!g.pile[i].length&&<span className="collected"><span>收牌</span>
+          {i!==me&&!!g.pile[i].length&&<span className="collected"><span aria-label="收牌">收</span>
             <Collected g={g} seat={i}/>
           </span>}
         </div>;
@@ -309,7 +310,7 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
         <div className="play-action">
           <button className="primary" disabled={!playable.includes(pick)} onClick={()=>{session.send({action:"play",card:pick});select({trick:-1,card:""})}}>出牌 {pick&&<span className={red(pick)?"red":""}>{pick}</span>}</button>
           <aside className="my-pile" aria-label="我的本局得分与收牌">
-            <div className="pile-title"><span>我的收牌</span>本局 <strong key={myScore.round}>{points(myScore.round)}</strong></div>
+            <div className="pile-title"><span>收 {g.pile[me].length} 张</span>本局 <strong key={myScore.round}>{points(myScore.round)}</strong></div>
             {g.pile[me].length?<Collected g={g} seat={me}/>:<span>暂无收牌</span>}
           </aside>
         </div>
