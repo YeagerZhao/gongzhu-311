@@ -210,6 +210,25 @@ test("all 52 cards played, 16 scoring cards, new leader gets pig",()=>{
   assert.deepEqual(next.history,[]);
   assert.ok(g.pile[next.turn].includes("♠Q"));
 });
+test("between deals, wait five seconds and carry scores and the pig holder into the new deal",()=>{
+  const g=deal();
+  Object.assign(g,{phase:"出牌",turn:0,count:12,totals:[-50,0,0,0]});
+  g.hands=[["♠4"],["♠A"],["♠Q"],["♠6"]];
+  for(const i of seats) move(g,i,{action:"play",card:g.hands[i][0]});
+  const end=g.deadline;
+  advance(g,end);
+  assert.equal(g.deadline,end+5000);
+  advance(g,end+4999);
+  assert.equal(g.phase,"结算");
+  advance(g,end+5000);
+  assert.equal(g.phase,"天");
+  assert.equal(g.round,2);
+  assert.equal(g.turn,1);
+  assert.deepEqual(g.totals,[-50,-100,0,0]);
+  assert.equal(g.hands.flat().length,52);
+  assert.equal(g.history.length,0);
+  assert.equal(g.deadline,end+10000);
+});
 test("settle the positive threshold only after trick 13, retaining simultaneous losers",()=>{
   for(const [before,other,over] of [[890,0,false],[900,0,true],[910,-900,true]]) {
     const g=deal();
@@ -234,6 +253,9 @@ test("simultaneous losses and sweep independently finish the match",()=>{
     for(const i of seats) move(g,i,{action:"play",card:g.hands[i][0]});
     advance(g,g.deadline);
     assert.ok(g.over);
+    advance(g,g.deadline+1000);
+    assert.equal(g.phase,"结算");
+    assert.equal(g.round,1);
     if(sweep) {assert.equal(g.results[1].tag,"大齐");assert.ok(wonMatch(g,1));}
     else assert.deepEqual(g.totals,[-1000,-1020,0,0]);
   }

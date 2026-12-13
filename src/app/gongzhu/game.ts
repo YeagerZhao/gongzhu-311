@@ -8,6 +8,7 @@ export const sortHand = (hand:string[]) => [...hand].sort((a,b) =>
 export type Sale = { owner:number; type:"天"|"地"|"卖"|"强"; factor:number };
 type Sales = Record<string,Sale>;
 export const turnSeconds=120;
+export const intermissionSeconds=5;
 export const saleSeconds={天:5,地:10,卖:15};
 type Play = {seat:number; card:string; auto?:boolean};
 export type Phase = "天"|"发牌"|"地"|"卖"|"出牌"|"收牌"|"结算";
@@ -142,6 +143,10 @@ export function wonMatch(g:Game,i:number) {
 }
 export function advance(g:Game,now=Date.now()) {
   if(now<g.deadline) return;
+  if(g.phase==="结算") {
+    if(!g.over) Object.assign(g,deal(g,now));
+    return;
+  }
   if(g.phase==="出牌") {
     move(g,g.turn,{action:"play",card:botCard(g)},now);
     g.trick[g.trick.length-1].auto=true;
@@ -160,6 +165,7 @@ export function advance(g:Game,now=Date.now()) {
       g.results=g.pile.map(cards=>score(cards,g.sales));
       g.totals=g.totals.map((n,i)=>n+g.results[i].points);
       g.over=seats.some(i=>g.totals[i]<=-1000||wonMatch(g,i));
+      g.deadline=now+intermissionSeconds*1000;
     }
   } else closeSale(g,now);
 }
