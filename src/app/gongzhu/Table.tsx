@@ -239,7 +239,7 @@ function PlayHistory({g,names,me,summary,close}:{g:Game;names:string[];me:number
       {rows.reverse().map(({plays,winner},i)=>{
         const n=rows.length-i;
         return <section key={n}>
-          <div className="history-round">第 {n} 轮<span>{winner===-1?"进行中":name(winner)+" 收下这一墩"}</span></div>
+          <div className="history-round">第 {n} 轮<span>{winner===-1?"进行中":name(winner)+" 收下这一摞"}</span></div>
           <div className="history-cards">
             {plays.map(p=><div key={p.seat} className={p.seat===winner?"won":""}>
               <span title={names[p.seat]}>{name(p.seat)}</span>
@@ -413,7 +413,7 @@ function TableGame({s,session,ledger,leave}:{s:Snapshot;session:ReturnType<typeo
   const hand=g.phase==="发牌"?cards:sortHand(cards);
   const suit=g.trick[0]?.card[0];
   const blocked=mine?cards.filter(c=>g.sales[c]&&!g.led.includes(c[0])&&(!suit||c[0]===suit)&&!playable.includes(c)):[];
-  const hint=g.phase==="收牌"?(g.turn===me?"你":names[g.turn])+" 收下这一墩"
+  const hint=g.phase==="收牌"?(g.turn===me?"你":names[g.turn])+" 收下这一摞"
     :!mine&&s.presence?.[g.turn]==="away"?names[g.turn]+" 离线，等待返回"
     :!mine?"等待 "+names[g.turn]+" 出牌"
     :!suit?"你先出牌"
