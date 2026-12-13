@@ -229,17 +229,16 @@
 .gz .hand .offered:not(.selected) .card{box-shadow:inset 0 0 0 2px var(--rim,#edb44a),0 0 0 1px var(--rim,#ffdb75),0 0 12px var(--halo,#ffcc5ea6)}
 .gz .hand .offered.selected:after{content:"✓";position:absolute;top:-4px;right:-2px;width:1.4em;line-height:1.4;color:#072e29;background:#9ffadc;border-radius:50%;font-size:clamp(11px,1.3vw,16px);font-weight:900}
 .gz .hand .dim .card{filter:brightness(.73)}
-.gz .card{display:block;width:var(--w);aspect-ratio: .71;position:relative;background:#fffcef;color:#15262a;font:bold calc(var(--w)*.26)/.96 Georgia,"Times New Roman",serif;border-radius:8%;box-shadow:0 3px 5px #001a1959,inset 0 0 0 1px #102f212b;user-select:none}
+.gz .card{display:block;width:var(--w);aspect-ratio: .71;position:relative;background:#fffcef;color:#15262a;font:bold calc(var(--w)*.26)/.96 Georgia,"Times New Roman",serif;border-radius:8%;box-shadow:0 3px 5px #001a1959,inset 0 0 0 1px #102f212b;user-select:none;-webkit-text-size-adjust:none;text-size-adjust:none}
 .gz .played .card{--w:var(--played)}
 .gz .red{color:var(--red)}
 .gz .card b{position:absolute;top:4%;left:2%;min-width:20%;letter-spacing:-.06em;font-size:.9em}
-.gz .card b:first-child:has(+ .pips>i:nth-child(10)),.gz .card .pips:has(i:nth-child(10))+b{font-size:.73em}
+.gz .card[data-rank="10"] b{font-size:.73em}
 .gz .card b:last-child{inset:auto 2% 4% auto;transform:rotate(180deg)}
 .gz .card b span{display:block}
-.gz .pips,.gz .court{position:absolute;inset:12% 24%;width:52%;height:76%;display:grid;place-content:center;align-items:center;line-height:1}
-.gz .pips{inset:13% 27%;width:46%;height:74%;grid-template:repeat(5,1fr)/repeat(3,1fr);font-size:.83em}
+.gz .pips{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .gz i{font-style:normal}
-.gz .court{inset:8% 24%;width:52%;height:84%}
+.gz .court{position:absolute;inset:8% 28%;width:44%;height:84%;pointer-events:none}
 .gz .trick .watermark{font-size:calc(var(--played)*1.23)}
 .gz table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
 .gz td,.gz th{padding:9px 5px;border-bottom:1px solid #f0e1ba3d}
@@ -256,11 +255,6 @@
 .gz .rules figure{margin:0;text-align:center}
 .gz .rules figcaption{font-size:13px;color:#e5d5ac;line-height:1.6}
 .gz .table-example img{display:block;width:100%;height:auto;max-height:58dvh;object-fit:contain;margin:10px auto 6px}
-.gz .outcomes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.gz .outcomes figure{display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;background:#092a2a;border-radius:10px;padding:5px 0}
-.gz .outcomes .podium,.gz .outcomes .pig-strike{position:relative;inset:auto;width:min(23vw,124px);height:min(23vw,124px)}
-.gz .rules .outcomes *{animation:none}
-.gz .outcomes .prize{height:100%}
 .gz .rules table{font-size:clamp(12px,3vw,15px)}
 .gz dialog p{margin:10px 0 14px}
 .gz dialog.confirmation{text-align:center}
@@ -329,10 +323,9 @@
  .gz .hand>div{gap:3px}
  .gz .hand .selected{transform:translateY(-6px);outline-width:2px}
  .gz .card{font-size:calc(var(--w)*.32)}
- .gz .pips{font-size:.68em}
  .gz .card b{left:2%}
  .gz .card b span{font-size:.82em}
- .gz .card b:first-child:has(+ .pips>i:nth-child(10)),.gz .card .pips:has(i:nth-child(10))+b{font-size:.76em}
+ .gz .card[data-rank="10"] b{font-size:.76em}
  .gz .auction{width:50%;font-size:13px}
  .gz .auction h2{font-size:18px}
  .gz .controls{margin:0 0 9px;gap:7px}

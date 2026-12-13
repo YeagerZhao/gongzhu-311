@@ -13,6 +13,19 @@ const pips=[
   [],[],[1,13],[1,7,13],[0,2,12,14],[0,2,7,12,14],[0,2,6,8,12,14],
   [0,2,4,6,8,12,14],[0,2,4,6,8,10,12,14],[0,2,3,5,7,9,11,12,14],[0,2,3,5,6,8,9,11,12,14]
 ];
+// Fixed pip geometry keeps mobile font metrics out of the card center.
+const pipPaths:Record<string,string>={
+  "♠":"M0-10C-3-6-9-3-9 2c0 5 6 6 9 2l-3 6h6L0 4c3 4 9 3 9-2 0-5-6-8-9-12Z",
+  "♥":"M0 9C-4 5-10 1-10-4c0-6 7-7 10-2 3-5 10-4 10 2 0 5-6 9-10 13Z",
+  "♦":"M0-10 8 0 0 10-8 0Z",
+  "♣":"M0-10a4.5 4.5 0 0 1 3.5 7.3 4.5 4.5 0 1 1-2 7.8L3.5 10h-7l2-4.9a4.5 4.5 0 1 1-2-7.8A4.5 4.5 0 0 1 0-10Z",
+};
+function PipFace({suit,positions}:{suit:string;positions:number[]}) {
+  return <svg className="pips" viewBox="0 0 100 140" aria-hidden="true">
+    {positions.map(n=><path key={n} d={pipPaths[suit]} fill="currentColor"
+      transform={`translate(${37+(n%3)*13} ${24+Math.floor(n/3)*23}) rotate(${n>7?180:0}) scale(.65)`}/>)}
+  </svg>;
+}
 function Seal({seat}:{seat:number}) {
   return <svg viewBox="-54 -54 108 108" className="seal" aria-hidden="true">
     <circle r="52" fill="#0c3530" stroke="#d5ab66" strokeWidth="3"/>
@@ -135,11 +148,11 @@ function Card({c,tier}:{c:string;tier?:Sale["type"]}) {
   const value=rank(c);
   const corner=<b>{c.slice(1)}<span>{c[0]}</span></b>;
   const portrait=["♠Q","♦J"].includes(c);
-  return <span className={"card"+(red(c)?" red":"")} data-tier={tier}>
+  return <span className={"card"+(red(c)?" red":"")} data-tier={tier} data-rank={value}>
     {corner}
     {portrait?<svg viewBox="-54 -109 108 218" className="court" aria-hidden="true">
       <use href={"/gongzhu.svg#"+(c==="♠Q"?"queen":"jack")}/>
-    </svg>:pips[value]?<span className="pips">{pips[value].map(n=><i key={n} style={{gridArea:(Math.floor(n/3)+1)+" / "+(n%3+1),transform:n>7?"rotate(180deg)":""}}>{c[0]}</i>)}</span>
+    </svg>:pips[value]?<PipFace suit={c[0]} positions={pips[value]}/>
       :<Court card={c}/>}
     {corner}
   </span>;
@@ -184,16 +197,11 @@ function Rules(){
     <p className="example">只收到没卖过的猪和变压器，本局得 −100 × 2 = −200 分。</p>
     <p><b>全红</b>　收齐 13 张红桃，红桃分由负转正。红桃 A 没卖时，红桃合计 +200 分。普通卖牌时合计 +400 分，天牌或地牌卖出时合计 +800 分。</p>
     <p><b>空变</b>　只收到变压器，得 +50 分。普通卖得 +100 分，天牌或地牌卖出得 +200 分。即使多收一张 0 分的红桃，也不算空变。</p>
-    <h3>什么时候结束？</h3>
-    <p>每轮更新分数。第 13 轮结束时，出现以下任一结果就结束整场，否则继续下一局。</p>
-    <p><b>红猪获胜</b>　累计达到 +1000 分或更高。</p>
-    <p><b>大齐获胜</b>　一局收齐 13 张红桃、猪、羊和变压器，共 16 张分牌。同时达到 +1000 分时，只记大齐。</p>
-    <p><b>猪头</b>　累计为 −1000 分或更低。多人可以同时成为猪头。若同局也有人获胜，只播放胜利动画，计分表会列出所有结果。</p>
-    <div className="outcomes">
-      <figure><VictoryArt sweep={false}/><figcaption>红猪</figcaption></figure>
-      <figure><VictoryArt sweep/><figcaption>大齐</figcaption></figure>
-      <figure><PigStrike/><figcaption>猪头</figcaption></figure>
-    </div>
+    <h3>拱猪结局</h3>
+    <p>每局打满 13 轮后结算。若未触发以下任何一种结局，就带着总分继续下一局。</p>
+    <p><b>拱猪</b>　有人累计 −1000 分或更低，整场结束。</p>
+    <p><b>红猪</b>　有人累计达到 +1000 分或更高，也会结束整场。</p>
+    <p><b>大齐</b>　有人同一局收齐 16 张分牌，也会结束整场。同一人同时达成红猪和大齐，只记大齐。</p>
     <h3>怎么看牌桌</h3>
     <figure className="table-example">
       <picture>
