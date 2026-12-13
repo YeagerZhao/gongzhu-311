@@ -93,19 +93,25 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .player .score-total{font-weight:750;color:#ffdf92;font-size:15px;animation:score-in .38s ease-out}
 .gz .player .score-round{font-size:12px}
 @keyframes score-in{from{transform:translateY(3px);color:#fff}}
-.gz .player .sale{margin:0}
 .gz [data-tier="天"]{--tint:#ffe4a0;--rim:#ffce52;--halo:#ffbf39a6}
 .gz [data-tier="地"]{--tint:#ebdaff;--rim:#d0a0ff;--halo:#b969ffb8}
-.gz .sale{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;gap:3px;padding:2px 5px;line-height:1.35;font-size:13px;font-weight:750;white-space:nowrap;margin:3px 0 0;border-radius:5px;background:var(--tint,var(--ivory));color:#142825;font-variant-numeric:tabular-nums}
-.gz .sale strong{font-weight:800}
+.gz .player .seat-ledger{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:inherit;background:transparent}
+.gz .sale-wrap{display:inline-flex;position:relative;z-index:1;vertical-align:middle}
+.gz .sale-wrap:hover,.gz .sale-wrap:focus-within{z-index:2}
+.gz button.sale{display:flex;min-height:0;min-width:0;background:none;border:0;border-radius:4px;padding:0}
+.gz .sale-effect{display:none;position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);background:#062622;color:#ffdf93;border:1px solid #e8bd6a;border-radius:6px;box-shadow:0 3px 9px #001a19b0;padding:4px 7px;white-space:nowrap;font-size:13px;line-height:1.3;pointer-events:none}
+.gz .sale:is([aria-expanded=true],:focus-visible)+.sale-effect{display:block}
+@media(hover:hover){.gz .sale:hover+.sale-effect{display:block}}
+.gz .left .sale-effect{left:0;transform:none}
+.gz .right .sale-effect{left:auto;right:0;transform:none}
 .gz .chip:is([data-tier="天"],[data-tier="地"]){background:var(--tint)}
 .gz .auction h2[data-tier]{color:var(--tint,var(--gold));text-shadow:0 0 14px var(--halo,transparent)}
-.gz :is(.sale,.chip,.card):is([data-tier="天"],[data-tier="地"]){box-shadow:0 0 0 1px var(--rim),0 0 10px var(--halo)}
+.gz :is(.chip,.card):is([data-tier="天"],[data-tier="地"]){box-shadow:0 0 0 1px var(--rim),0 0 10px var(--halo)}
 .gz .card:is([data-tier="卖"],[data-tier="强"]){box-shadow:inset 0 0 0 2px #55c9bd,0 0 5px #51bdb788}
 .gz .card:is([data-tier="天"],[data-tier="地"]){background:linear-gradient(140deg,var(--tint),#fffcef 35% 65%,var(--tint))}
 .gz .suits i:nth-child(even){color:#f07768}
 .gz .suits i:nth-child(odd){color:#dec180}
-.gz .sale .red,.gz .chip.red,.gz .primary .red{color:var(--red)}
+.gz .chip.red,.gz .primary .red{color:var(--red)}
 .gz .chip{display:inline-block;padding:1px 5px;border-radius:4px;background:var(--ivory);color:var(--ink);font-weight:bold;font-style:normal;margin:3px 0 0}
 .gz .top,.gz .self{left:50%;transform:translateX(-50%)}
 .gz .left,.gz .right{top:50%;transform:translateY(-50%)}
@@ -140,10 +146,11 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .pile-cards{display:flex;flex-direction:column;gap:3px;max-width:100%;min-width:0}
 .gz .pile-line{display:flex;justify-content:center;gap:2px}
 .gz .ledger .pile-line{justify-content:flex-start}
-.gz .pile-item{width:28px;min-width:0;container-type:inline-size}
-.gz .pile-item .chip{display:flex;justify-content:center;align-items:center;height:100%;margin:0;padding:1px 0;font-size:12px;line-height:1.25;white-space:nowrap}
-@container (width < 23px){
- .gz .pile-item .chip{flex-direction:column;font-size:clamp(10px,78cqw,12px);line-height:1.05;border-radius:2px}
+.gz .pile-item{width:22px;min-width:0;container-type:inline-size}
+.gz .chip.mini-card{display:flex;flex-direction:column;align-items:center;justify-content:center;width:22px;height:32px;line-height:1.05;margin:0;padding:0;font-size:13px;font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gz .pile-item .mini-card{width:100%}
+@container (width < 18px){
+ .gz .pile-item .chip{font-size:clamp(10px,78cqw,12px);border-radius:2px}
 }
 @container (width < 12px){
  .gz .pile-item .chip span{transform:scaleX(.72)}
@@ -256,7 +263,6 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .player>span{font-size:11px;text-wrap:balance}
  .gz .player .score-total{font-size:13px}
  .gz .player .score-round{font-size:10px}
- .gz .player .sale{gap:2px;padding:1px 3px;font-size:clamp(10px,3vw,12px)}
  .gz .controls{max-width:100%}
  .gz .controls small{font-size:12px}
  .gz .controls .primary{white-space:nowrap;padding-inline:14px 20px}
@@ -298,7 +304,6 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .stamp span{white-space:nowrap}
  .gz .controls .primary{white-space:nowrap}
  .gz .player>span,.gz .player .score-round,.gz .player .score-total{font-size:10px}
- .gz .player .sale{font-size:10px;padding:1px 3px}
  .gz .player .sold{gap:2px}
  .gz .stamp{font-size:11px}
  .gz .controls{min-height:36px;margin:0 0 11px;gap:5px}
@@ -368,6 +373,8 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .controls button{padding-inline:17px}
 }
 @media(max-width:760px),(max-height:700px){
+ .gz .chip.mini-card{height:25px;font-size:11px;border-radius:3px}
+ .gz .sale .mini-card,.gz .pile-item{width:18px}
  .gz .player :is(.sold,.collected)>span:first-child{font-size:10px}
  .gz .player .collected{gap:2px;margin-top:3px}
  .gz .player .sold{margin-bottom:3px}
@@ -376,6 +383,7 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .player:is(.left,.right) .seal{grid-row:2}
 }
 @media(orientation:portrait) and (max-width:760px) and (max-height:700px){
+ .gz .chip.mini-card{height:23px;font-size:10px}
  .gz .player{padding:3px 2px}
  .gz .player:is(.left,.right){top:46%}
  .gz .player .seal{width:23px;height:23px}

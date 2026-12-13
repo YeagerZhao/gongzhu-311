@@ -57,15 +57,18 @@ function Ornament(){
 function Mark({c,sale}:{c:string;sale?:Sale}) {
   return <span className={"chip"+(red(c)?" red":"")} data-tier={sale?.type}>{c}</span>;
 }
+function MiniCard({c,sale}:{c:string;sale?:Sale}) {
+  return <span className={"chip mini-card"+(red(c)?" red":"")} data-tier={sale?.type}>
+    <span>{c[0]}</span><span>{c.slice(1)}</span>
+  </span>;
+}
 function Collected({g,seat}:{g:Game;seat:number}) {
   const cards=sortHand(g.pile[seat]);
   if(!cards.length)return null;
   return <span className="pile-cards">
     {[cards.slice(0,8),cards.slice(8)].map((row,i)=>row.length>0&&<span className="pile-line" key={i}>
       {row.map(c=><span key={c} className="pile-item">
-        <span className={"chip"+(red(c)?" red":"")} data-tier={g.sales[c]?.type}>
-          <span>{c[0]}</span><span>{c.slice(1)}</span>
-        </span>
+        <MiniCard c={c} sale={g.sales[c]}/>
       </span>)}
     </span>)}
   </span>;
@@ -76,9 +79,17 @@ function effect(c:string,factor:number) {
   return "×"+(c==="♣10"?2*factor:factor);
 }
 function SaleBadge({c,sale,played=false}:{c:string;sale:Sale;played?:boolean}) {
+  const [open,setOpen]=useState(false);
   const value=effect(c,sale.factor);
-  return <span className={played?"sale spent":"sale"} aria-label={c+" "+value+(played?" 已打出":" 未打出")} data-tier={sale.type} title={c==="♥A"?"全部红桃 "+value:undefined}>
-    <span className={red(c)?"red":""}>{c}</span><strong>{value}</strong>
+  const label=c==="♥A"?"红桃 "+value:c==="♣10"?value:value+" 分";
+  return <span className="sale-wrap">
+    <button className={played?"sale spent":"sale"} aria-expanded={open}
+      aria-label={c+" "+label+(played?" 已打出":" 未打出")}
+      onClick={e=>{e.currentTarget.focus({preventScroll:true});setOpen(!open);}}
+      onBlur={()=>setOpen(false)} onKeyDown={e=>{if(e.key==="Escape")setOpen(false);}}>
+      <MiniCard c={c} sale={sale}/>
+    </button>
+    <strong className="sale-effect" role="tooltip">{label}</strong>
   </span>;
 }
 function Card({c,tier}:{c:string;tier?:Sale["type"]}) {
@@ -126,7 +137,7 @@ function Rules(){
     <p>有首家花色必须跟，缺门可垫任意牌。卖出的牌在该花色首次领出的一墩不能出，除非手里只剩这一张该花色，垫牌不受限。同花色 A 最大、2 最小，最大者收分牌并领下一墩。</p>
     <p>例如卖了 <Mark c="♠Q"/>，第一次领黑桃时手里还有 <Mark c="♠6"/> 就不能出 <Mark c="♠Q"/>。如果领的是梅花而你没有梅花，可以直接垫出这张卖牌。</p>
     <h3>13 墩后结算</h3>
-    <p>座位上方是卖牌，打出后变暗。下方是本局已收的分牌和功能牌。点「出牌记录」可回看每墩出牌和收牌人。</p>
+    <p>座位上方是卖牌，打出后变暗。悬停或点击卖牌查看分值或倍数。其他玩家的收牌在座位下方，自己的在右侧。点「出牌记录」可回看每墩出牌和收牌人。</p>
     <p>每墩四张出齐时立即更新本局和总分。空变、全红与变压器会改变已有分牌的价值，猪头线只在第 13 墩后判定。</p>
     <p>红桃 2–4 为 0，5–10 各 −10，J、Q、K、A 依次 −20、−30、−40、−50。收齐 13 张红桃为全红，红桃转正。谁吃到谁计分，猪、羊、红桃相加，再乘自己吃到的变压器倍数。</p>
     <p>只收到变压器是空变，原值 +50，普通卖 +100，天地卖 +200。吃到零分红桃也不算空变。</p>
@@ -275,7 +286,8 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
         const pos=dirs[(i-me+4)%4];
         const {round,total}=i===me?myScore:liveScore(g,i);
         const sold=Object.entries(g.sales).filter(([,x])=>x.owner===i);
-        return <button onClick={ledger} className={"player "+pos+(i===g.turn?" active":"")} key={i}>
+        return <div className={"player "+pos+(i===g.turn?" active":"")} key={i}>
+          <button className="seat-ledger" onClick={ledger} aria-label={"查看"+names[i]+"的计分区"}/>
           <span className="sold">{!!sold.length&&<span>卖牌</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} played={played.has(c)}/>)}</span>
           <Seal seat={s.avatars[i]}/><b>{names[i]}{i===me?" · 我":bots[i]?" · 电脑":""}</b>
           <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
@@ -283,7 +295,7 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
           {i!==me&&!!g.pile[i].length&&<span className="collected"><span>收牌</span>
             <Collected g={g} seat={i}/>
           </span>}
-        </button>;
+        </div>;
       })}
       <div className="arena">{timed?<div className="auction">
         <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
