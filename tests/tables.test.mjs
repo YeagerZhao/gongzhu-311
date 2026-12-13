@@ -17,6 +17,33 @@ function start(t){
   table.action(host.player,{type:"start",revision:table.rev});
   return {table,host,friend,third};
 }
+test("ordinary sales skip empty seats, respect other choices and pass atomically",t=>{
+  const {table,host,friend,third}=start(t);
+  const g=table.game;
+  g.phase="卖";
+  g.hands=[["♠Q","♥A"],["♦J","♣10"],["♥5"],["♠2"]];
+  g.ready.fill(false);
+  g.pending=g.hands.map(()=>[]);
+  table.schedule();
+  const revision=table.rev;
+  const send=(ws,action,card)=>table.action(ws.player,{action,card,revision});
+  assert.equal(third.last.game.ready[2],true);
+  send(third,"sell","♦J");
+  send(host,"sell","♠Q");
+  send(host,"sell","♥A");
+  assert.deepEqual(host.last.game.pending[0],["♠Q","♥A"]);
+  assert.deepEqual(friend.last.game.pending[0],[]);
+  send(host,"pass");
+  send(host,"sell","♠Q");
+  assert.equal(g.phase,"卖");
+  send(friend,"sell","♦J");
+  send(friend,"ready");
+  send(friend,"ready");
+  assert.equal(g.phase,"出牌");
+  assert.deepEqual(g.sales,{"♦J":{owner:1,type:"卖",factor:2}});
+  assert.equal(g.trick.length,0);
+});
+
 test("private hand, membership and the same seat after network loss",t=>{
   const {table,host,friend}=start(t);
   const token=friend.last.token;

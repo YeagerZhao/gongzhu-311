@@ -1,5 +1,5 @@
 import { randomInt, randomBytes } from "node:crypto";
-import { advance, botCard, botSale, deal, move, seats, view } from "../src/app/gongzhu/game.ts";
+import { advance, botCard, botSale, deal, move, options, seats, view } from "../src/app/gongzhu/game.ts";
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const MAX_ROOMS=5, TAKEOVER=120000, RESERVE=300000, TTL=5*3600000;
@@ -140,7 +140,12 @@ export class Table {
     if(!g)return;
     this.transfer();
     if(["天","地","卖"].includes(g.phase)){
-      for(const i of seats)if(this.bot(i)&&!g.ready[i])botSale(g,i);
+      for(const i of seats){
+        if(g.ready[i])continue;
+        if(g.phase==="卖"&&!options(g,i).length)move(g,i,{action:"ready"});
+        else if(this.bot(i))botSale(g,i);
+        if(g.phase==="出牌")break;
+      }
     }
     if(g.phase!=="发牌")this.rev++;
     this.publish();
@@ -186,7 +191,7 @@ export class Table {
       }
       return;
     }
-    if(!["play","ready","sell"].includes(m.action))return;
+    if(!["play","ready","sell","pass"].includes(m.action))return;
     if(m.card!==undefined&&typeof m.card!=="string")return;
     if(g.phase==="出牌"&&Date.now()>=g.deadline){
       if(!this.players[g.turn]?.offline){advance(g);this.schedule()}

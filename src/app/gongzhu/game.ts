@@ -12,7 +12,7 @@ export const intermissionSeconds=5;
 export const saleSeconds={天:5,地:10,卖:15};
 type Play = {seat:number; card:string; auto?:boolean};
 export type Phase = "天"|"发牌"|"地"|"卖"|"出牌"|"收牌"|"结算";
-export type Move = {action:"sell"|"play"|"ready"; card?:string};
+export type Move = {action:"sell"|"play"|"ready"|"pass"; card?:string};
 export type Game = {
   hands:string[][]; pile:string[][]; sales:Sales; phase:Phase;
   turn:number; trick:Play[]; history:{plays:Play[];winner:number}[]; led:string[]; count:number;
@@ -131,7 +131,8 @@ export function move(g:Game,i:number,m:Move,now=Date.now(),practice=false) {
     else pending.push(c);
     return true;
   }
-  if(m?.action==="ready" && g.phase==="卖") {
+  if((m?.action==="ready" || m?.action==="pass") && g.phase==="卖") {
+    if(m.action==="pass") g.pending[i]=[];
     g.ready[i]=true;
     if(g.ready.every(Boolean)) closeSale(g,now);
     return true;

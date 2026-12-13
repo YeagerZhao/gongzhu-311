@@ -91,14 +91,44 @@ function SaleBadge({c,sale,played=false}:{c:string;sale:Sale;played?:boolean}) {
 function CardHint({c,sale,label,played}:{c:string;sale?:Sale;label:string;played?:boolean}) {
   const [open,setOpen]=useState(false);
   const sold=played!==undefined;
+  const tip=useRef<HTMLSpanElement>(null);
+  useEffect(()=>{
+    const el=tip.current;
+    const anchor=el?.previousElementSibling;
+    if(!open||!el||!anchor)return;
+    // The score drawer scrolls and the seats can move while a hint is open.
+    el.showPopover?.();
+    const list=anchor.closest(".ledger-list");
+    const place=()=>{
+      const r=anchor.getBoundingClientRect();
+      const bounds=list?.getBoundingClientRect();
+      if(bounds&&(r.bottom<=bounds.top||r.top>=bounds.bottom)){setOpen(false);return;}
+      const half=el.offsetWidth/2;
+      const center=Math.max(half+3,Math.min(innerWidth-half-3,r.left+r.width/2));
+      const top=sold?r.top-el.offsetHeight-4:r.bottom+4;
+      el.style.left=center+"px";
+      el.style.top=Math.max(2,Math.min(innerHeight-el.offsetHeight-2,top))+"px";
+    };
+    place();
+    window.addEventListener("resize",place);
+    document.addEventListener("scroll",place,true);
+    return ()=>{
+      window.removeEventListener("resize",place);
+      document.removeEventListener("scroll",place,true);
+      el.hidePopover?.();
+    };
+  },[open,sold,label]);
   return <span className={sold?"sale-wrap":"pile-item"}>
     <button className={"card-info"+(sold?" sale":"")+(played?" spent":"")} aria-expanded={open}
       aria-label={c+" "+label+(sold?(played?" 已打出":" 未打出"):" 已收")}
-      onClick={e=>{e.currentTarget.focus({preventScroll:true});setOpen(!open);}}
+      onPointerEnter={e=>{if(e.pointerType==="mouse")setOpen(true);}}
+      onPointerLeave={e=>{if(e.pointerType==="mouse")setOpen(false);}}
+      onFocus={e=>{if(e.currentTarget.matches(":focus-visible"))setOpen(true);}}
+      onClick={e=>{e.currentTarget.focus({preventScroll:true});setOpen(!open||matchMedia("(hover:hover)").matches);}}
       onBlur={()=>setOpen(false)} onKeyDown={e=>{if(e.key==="Escape")setOpen(false);}}>
       <MiniCard c={c} sale={sale}/>
     </button>
-    <span className="sale-effect" role="tooltip">{label}</span>
+    <span ref={tip} popover="manual" className="sale-effect" role="tooltip">{label}</span>
   </span>;
 }
 function Card({c,tier}:{c:string;tier?:Sale["type"]}) {
@@ -140,7 +170,7 @@ function Rules(){
     <table><thead><tr><th>特殊牌</th><th>没卖</th><th>普通卖</th><th>天 / 地</th></tr></thead>
     <tbody>{[["♠Q 猪","−100","−200","−400"],["♦J 羊","+100","+200","+400"],["♣10 变压器","×2","×4","×8"],["♥A 全部红桃","×1","×2","×4"]].map(line=><tr key={line[0]}>{line.map((t,i)=><td key={t}>{i===0?<><Mark c={t.split(" ")[0]}/> {t.split(" ")[1]}</>:t}</td>)}</tr>)}</tbody></table>
     <p><span className="chip" data-tier="天">天牌</span> 是你拿到的第一张牌，<span className="chip" data-tier="地">地牌</span> 是最后一张。拿到特殊牌时，分别有 {saleSeconds.天} 秒和 {saleSeconds.地} 秒决定。直接点「卖出」或「不卖」，超时算不卖。</p>
-    <p><b>普通卖牌</b>　发完牌后有 {saleSeconds.卖} 秒选择，可多选。再点取消，超时自动提交已选的牌。</p>
+    <p><b>普通卖牌</b>　点亮边的手牌，可多选，再点取消。点「确认卖牌」提交，点「不卖」放弃已选牌。{saleSeconds.卖} 秒后自动提交已选的牌。</p>
     <p><b>强制卖牌</b>　每张牌只能卖一次。每个阶段结束时，若已卖出三张，第四张自动按普通卖牌计算。</p>
     <h3>轮到你，哪张牌能出？</h3>
     <p>第一局由拿到 <Mark c="♠2"/> 的人先出，不必出这张牌。之后每局由上局收到猪的人先出。</p>
@@ -175,7 +205,7 @@ function Rules(){
     <p>可提前选牌，不符合规则时自动取消。每手 {turnSeconds} 秒，超时由电脑代出。查看记录或玩法时继续计时。</p>
     <p>「卖」是卖牌，打出后变暗。「收」是收牌，你的收牌在右侧。悬停或点按小牌查看分值。打开「出牌记录」查看四家得分和每轮出牌。</p>
     <h3>单人练习和好友开房</h3>
-    <p>单人练习时，电脑随机卖牌。你没有可卖的牌时自动跳过。</p>
+    <p>单人练习时，电脑随机卖牌。没牌可卖会自动跳过你的操作，联机时等全桌统一公布。</p>
     <p>邀请链接 5 小时内有效。开局前可以取消准备、离开或凭有效链接重新入座。房主移出玩家后，旧链接失效。</p>
     <p>好友全部准备后，房主开局，空位由电脑补齐。局间 {intermissionSeconds} 秒后自动发牌。整场结束时，若没有玩家离开，房主可直接再开一场。</p>
     <p>开局后离桌，电脑立即代打。意外断线满 120 秒后由电脑代打。5 分钟内用原浏览器点「返回牌桌」即可接手。</p>
@@ -209,7 +239,7 @@ function PlayHistory({g,names,me,summary,close}:{g:Game;names:string[];me:number
       {rows.reverse().map(({plays,winner},i)=>{
         const n=rows.length-i;
         return <section key={n}>
-          <div className="history-round">第 {n} 轮<span>{winner===-1?"进行中":name(winner)+" 收牌"}</span></div>
+          <div className="history-round">第 {n} 轮<span>{winner===-1?"进行中":name(winner)+" 收下这一墩"}</span></div>
           <div className="history-cards">
             {plays.map(p=><div key={p.seat} className={p.seat===winner?"won":""}>
               <span title={names[p.seat]}>{name(p.seat)}</span>
@@ -364,7 +394,9 @@ function TableGame({s,session,ledger,leave}:{s:Snapshot;session:ReturnType<typeo
   const left=Math.min(duration,Math.max(0,g.deadline-now));
   const available=options(g,me);
   const selling=timed&&g.phase!=="发牌";
-  const quickSale=(g.phase==="天"||g.phase==="地")&&available.length>0&&!g.ready[me];
+  const canSell=selling&&available.length>0&&!g.ready[me]&&left>0;
+  const quickSale=g.phase==="天"||g.phase==="地";
+  const pending=g.pending[me];
   const mine=g.phase==="出牌"&&g.turn===me;
   const playable=mine?legal(g):[];
   const choosing=g.phase==="出牌"||g.phase==="收牌";
@@ -381,7 +413,7 @@ function TableGame({s,session,ledger,leave}:{s:Snapshot;session:ReturnType<typeo
   const hand=g.phase==="发牌"?cards:sortHand(cards);
   const suit=g.trick[0]?.card[0];
   const blocked=mine?cards.filter(c=>g.sales[c]&&!g.led.includes(c[0])&&(!suit||c[0]===suit)&&!playable.includes(c)):[];
-  const hint=g.phase==="收牌"?(g.turn===me?"你":names[g.turn])+"赢了本轮"
+  const hint=g.phase==="收牌"?(g.turn===me?"你":names[g.turn])+" 收下这一墩"
     :!mine&&s.presence?.[g.turn]==="away"?names[g.turn]+" 离线，等待返回"
     :!mine?"等待 "+names[g.turn]+" 出牌"
     :!suit?"你先出牌"
@@ -434,9 +466,9 @@ function TableGame({s,session,ledger,leave}:{s:Snapshot;session:ReturnType<typeo
         </div>;
       })}
       <div className="arena">{timed?<div className="auction">
-        <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
+        <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":!available.length?"等待其他玩家":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
         {selling&&<><div className="clock"><progress max={duration} value={left}/> {Math.ceil(left/1000)} 秒</div>
-        <p>{g.ready[me]?(g.pending[me].length?"已确认卖出":"已确认不卖"):!available.length?"没有可卖的牌":available.map(c=><Mark key={c} c={c}/>)}</p>
+        <p>{!available.length?"已自动跳过":g.ready[me]?(pending.length?"已确认卖出":"已确认不卖"):available.map(c=><Mark key={c} c={c}/>)}</p>
 </>}
       </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{suit?<span className={"lead-suit"+(red(suit)?" red":"")} role="img" aria-label={"本轮花色为"+suitNames[suit]}>{suit}</span>:<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
     </div>
@@ -454,25 +486,29 @@ function TableGame({s,session,ledger,leave}:{s:Snapshot;session:ReturnType<typeo
           {invalid&&"预选已取消 · "}
           {hint}
           {!!blocked.length&&<>，{suit?"暂不能出":"不能先出"}{blocked.map(c=><Mark c={c} key={c}/>)}</>}
-          {!mine&&cards.length>0&&(pick?" · 已预选":" · 可预选")}
+          {!mine&&g.phase==="出牌"&&cards.length>0&&(pick?" · 已预选":" · 可预选")}
         </small>
       </>}
-      {g.phase==="卖"&&!g.ready[me]&&<button className="primary" onClick={()=>session.send({action:"ready"})}>{g.pending[me].length?"确认卖牌":"不卖"}</button>}
-      {quickSale&&<div className="sale-choice">
-        <button onClick={()=>session.send({action:"ready"})}>不卖</button>
-        <button className="primary" onClick={()=>session.send({action:"sell",card:available[0]})}>卖出</button>
-      </div>}
-      {selling&&!!available.length&&!g.ready[me]&&<small>{quickSale?"超时默认不卖":g.pending[me].length?<>已选 {g.pending[me].map(c=><Mark key={c} c={c}/>)}，再点取消</>:"选择卖牌，可多选"}</small>}
-      {!quickSale&&g.phase!=="卖"&&timed&&<span>{g.phase==="发牌"?"每人 13 张":"等待公布"}</span>}
+      {canSell&&<>
+        <div className="actions sale-choice">
+          <button onClick={()=>session.send({action:quickSale?"ready":"pass"})}>不卖</button>
+          <button className="primary" disabled={!quickSale&&!pending.length}
+            onClick={()=>session.send(quickSale?{action:"sell",card:available[0]}:{action:"ready"})}>
+            {quickSale?"卖出":"确认卖牌"}
+          </button>
+        </div>
+        <small>{quickSale?"超时默认不卖":pending.length?<>已选 {pending.map(c=><Mark key={c} c={c}/>)}，再点取消</>:available.length>1?"点选亮边手牌，可多选":"点选亮边手牌"}</small>
+      </>}
+      {timed&&!canSell&&<span>{g.phase==="发牌"?"每人 13 张":available.length?"等待公布":null}</span>}
     </div>
     <div className="hand" aria-label="我的手牌">
       {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{
-        const enabled=selling?g.phase==="卖"&&!g.ready[me]&&available.includes(c):choosing&&(!mine||playable.includes(c));
+        const enabled=selling?canSell&&!quickSale&&available.includes(c):choosing&&(!mine||playable.includes(c));
         const selected=choosing?pick===c:g.phase==="卖"&&g.pending[me].includes(c);
         const offer=available.includes(c)&&(!g.ready[me]||g.pending[me].includes(c));
         const tier=g.sales[c]?.type??(offer&&(g.phase==="天"||g.phase==="地")?g.phase:undefined);
         return <button key={c} aria-label={c} aria-pressed={selected} disabled={!enabled}
-          className={(selected?"selected ":"")+(enabled?"enabled ":"")+((mine||selling&&available.length)&&!enabled&&!offer?"dim":"")}
+          className={(canSell&&offer?"offered ":"")+(selected?"selected ":"")+(enabled?"enabled ":"")+((mine||selling&&available.length)&&!enabled&&!offer?"dim":"")}
           onClick={()=>selling?session.send({action:"sell",card:c}):select({trick:targetTrick,card:selected?"":c})}>
           <Card c={c} tier={tier}/>
         </button>;
