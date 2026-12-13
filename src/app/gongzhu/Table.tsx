@@ -1,0 +1,228 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { labels, legal, options, rank, seats, sortHand, special, type Game } from "./game";
+import { room, type Snapshot } from "./room";
+
+const points=(n:number)=>n>0?"+"+n:String(n);
+const red=(c:string)=>c[0]==="♥"||c[0]==="♦";
+const dirs=["self","right","top","left"];
+const pips=[
+  [],[],[1,13],[1,7,13],[0,2,12,14],[0,2,7,12,14],[0,2,6,8,12,14],
+  [0,2,4,6,8,12,14],[0,2,4,6,8,10,12,14],[0,2,3,5,7,9,11,12,14],[0,2,3,5,6,8,9,11,12,14]
+];
+function Seal({seat}:{seat:number}) {
+  return <svg viewBox="-54 -54 108 108" className="seal" aria-hidden="true">
+    <circle r="52" fill="#0c3530" stroke="#d5ab66" strokeWidth="3"/>
+    {seat<2?<use href={"/gongzhu.svg#"+(seat===0?"pig":"sheep")} transform="translate(0 8) scale(.82)"/>:
+    seat===2?<path d="M8-38L-24 5H-4L-10 38 24-5H4Z" fill="#ffcd72" stroke="#fff2c6" strokeWidth="2"/>:
+    <path d="M0 32C-69-14-23-45 0-20C23-45 69-14 0 32Z" fill="#e75d50" stroke="#ffc77b" strokeWidth="3"/>}
+  </svg>;
+}
+function Ornament(){
+  return <svg className="ornament" viewBox="0 0 280 28" aria-hidden="true">
+    <path d="M0 14H100L113 6L126 14L113 22L100 14M280 14H180L167 6L154 14L167 22L180 14" stroke="currentColor" fill="none"/>
+    <path d="M140 2L150 14L140 26L130 14Z M110 14l3-3 3 3-3 3Z M164 14l3-3 3 3-3 3Z" fill="currentColor"/>
+  </svg>;
+}
+function Card({c}:{c:string}) {
+  const value=rank(c);
+  const corner=<b>{c.slice(1)}<span>{c[0]}</span></b>;
+  const portrait=["♠Q","♦J"].includes(c);
+  return <span className={"card"+(red(c)?" red":"")}>
+    {corner}
+    {portrait?<svg viewBox="-54 -109 108 218" className="court" aria-hidden="true">
+      <use href={"/gongzhu.svg#"+(c==="♠Q"?"queen":"jack")}/>
+    </svg>:pips[value]?<span className="pips">{pips[value].map(n=><i key={n} style={{gridArea:(Math.floor(n/3)+1)+" / "+(n%3+1),transform:n>7?"rotate(180deg)":""}}>{c[0]}</i>)}</span>
+      :<span className="face">{value===14?"":c.slice(1)}<span>{c[0]}</span></span>}
+    {corner}
+  </span>;
+}
+function Rules(){
+  return <div className="rules">
+    <h2>311 宿舍规则</h2>
+    <p>四人逆时针，每人 13 张，无大小王。首局拿到 ♠2 的人先出，首张可自由选。之后每局由上一局吃猪的人先出。</p>
+    <h3>好友开房</h3>
+    <p>房主复制链接给好友。玩家入座后点准备，房主等所有人准备好再开局。发牌前房主可移出玩家并更换链接。房主离开会散桌，其他人中途离开由电脑接管。每局结束后重新准备。</p>
+    <h3>先卖牌</h3>
+    <p>第一张是天牌，最后一张是地牌。四家同时有 5 秒决定是否卖出特殊牌，卖出按 4 倍计算。发完可再卖未卖过的特殊牌，普通卖按 2 倍。选中即可，倒计时结束自动提交。三张已卖，剩下一张强制按 2 倍卖出。</p>
+    <table><thead><tr><th>特殊牌</th><th>原值</th><th>普通卖</th><th>天 / 地</th></tr></thead>
+    <tbody>{[["♠Q 猪","−100","−200","−400"],["♦J 羊","+100","+200","+400"],["♣10 变压器","×2","×4","×8"],["♥A 全部红桃","×1","×2","×4"]].map(line=><tr key={line[0]}>{line.map(t=><td key={t}>{t}</td>)}</tr>)}</tbody></table>
+    <h3>跟牌与垫牌</h3>
+    <p>有首家花色必须跟，缺门可垫任意牌。卖出的牌在该花色首次领出的一墩不能出，除非手里只剩这一张该花色，垫牌不受限。同花色 A 最大、2 最小，最大者收分牌并领下一墩。</p>
+    <h3>13 墩后结算</h3>
+    <p>红桃 2–4 为 0，5–10 各 −10，J、Q、K、A 依次 −20、−30、−40、−50。收齐 13 张红桃为全红，红桃转正。谁吃到谁计分，猪、羊、红桃相加，再乘自己吃到的变压器倍数。</p>
+    <p>只收到变压器是空变，原值 +50，普通卖 +100，天地卖 +200。吃到零分红桃也不算空变。</p>
+    <p>收齐全部 16 张分牌为大齐。累计 ≤ −1000 分者为猪头。每局同时判定四家，有人达成任一条件就结束整场。</p>
+  </div>;
+}
+function Ledger({g,names}:{g:Game;names:string[]}) {
+  return <><h2>第 {g.round} 局 · 公开计分区</h2>
+    {seats.map(i=><div className="ledger" key={i}><strong>{names[i]}　累计 {points(g.totals[i])}</strong>
+      <div>{sortHand(g.pile[i]).map(c=><span className={red(c)?"red chip":"chip"} key={c}>{c}</span>)}{!g.pile[i].length&&"暂无分牌"}</div></div>)}
+    <h3>公开卖牌</h3>
+    {Object.entries(g.sales).map(([c,s])=><p key={c}>{names[s.owner]}　{c}　{s.type} ×{s.factor*(c==="♣10"?2:1)}</p>)}{!Object.keys(g.sales).length&&"暂无卖牌"}
+    {!!g.last.length&&<><h3>上一墩 · 按出牌顺序</h3>{g.last.map(p=><span key={p.seat}>{names[p.seat]} {p.card}　</span>)}</>}
+  </>;
+}
+function PigAward({total}:{total:number}) {
+  const [visible,setVisible]=useState(true);
+  useEffect(()=>{
+    const timer=setTimeout(()=>setVisible(false),3600);
+    return ()=>clearTimeout(timer);
+  },[]);
+  if(!visible)return null;
+  return <button className="pig-award" aria-label="关闭猪头动画" onClick={()=>setVisible(false)}>
+    <span className="pig-medal">
+      <svg viewBox="-100 -108 200 200" aria-hidden="true">
+        <circle cy="-8" r="77" fill="#89382c" stroke="#f7ce73" strokeWidth="4"/>
+        <circle cy="-8" r="70" fill="none" stroke="#f7ce73" strokeWidth="2" strokeDasharray="2 5"/>
+        <g className="crowned"><use href="/gongzhu.svg#pig" transform="scale(1.38)"/></g>
+        <g className="stars">{[[-78,-68],[77,-60],[-82,38],[76,50],[12,-97]].map(([x,y])=>
+          <use key={x} href="/gongzhu.svg#spark" x={x} y={y}/>)}</g>
+      </svg>
+      <span>本场猪头</span><small>累计 {total} 分</small>
+    </span>
+  </button>;
+}
+function Ready({s,session}:{s:Snapshot;session:ReturnType<typeof room>}) {
+  const waiting=s.names.filter((_,i)=>!s.bots[i]&&!s.prepared[i]);
+  const empty=s.bots.filter(Boolean).length;
+  if(s.me) return <button className="primary" onClick={()=>session.send({action:"ready"})}>{s.prepared[s.me]?"取消准备":"准备"}</button>;
+  return <button className="primary" disabled={!!waiting.length} onClick={session.start}>
+    {waiting.length?"等待 "+waiting.length+" 人准备":s.game?s.game.over?"再来一场":"下一局":empty?"补 "+empty+" 位电脑并开局":"开始发牌"}</button>;
+}
+function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room>;ledger:()=>void}) {
+  const {names,me,bots}=s;
+  const g=s.game!;
+  const [pick,select]=useState("");
+  const [now,tick]=useState(Date.now);
+  const timed=["天","地","卖","发牌"].includes(g.phase);
+  useEffect(()=>{
+    if(!timed)return;
+    const timer=setInterval(()=>tick(Date.now()),80);
+    return ()=>clearInterval(timer);
+  },[timed]);
+  const left=Math.max(0,g.deadline-now);
+  const available=options(g,me);
+  const selling=timed&&g.phase!=="发牌";
+  const mine=g.phase==="出牌"&&g.turn===me;
+  const playable=mine?legal(g):[];
+  const cards=g.hands[me];
+  const hand=g.phase==="发牌"?cards:sortHand(cards);
+  const suit=g.trick[0]?.card[0];
+  const hint=mine?(suit?(cards.some(c=>c[0]===suit)?"请跟 "+suit:"缺门，可垫任意牌"):"你先出牌"):g.phase==="收牌"?names[g.turn]+" 收下这墩":names[g.turn]+" 出牌";
+  if(g.phase==="结算") return <section className="result">
+    {g.over&&g.totals[me]<=-1000&&<PigAward total={g.totals[me]}/>}
+    <h1>{g.over?"整场结束":"第 "+g.round+" 局结算"}</h1><Ornament/>
+    <table><thead><tr><th>玩家</th><th>本局</th><th>累计</th></tr></thead><tbody>
+      {g.results.map((r,i)=><tr key={i}><td>{names[i]} {s.prepared[i]&&i!==0&&"已准备"} {r.tag} {g.totals[i]<=-1000&&"猪头"}
+        <small>{r.tag==="空变"?"空变奖励":"（"+[r.red,r.pig,r.sheep].map((n,j)=>j&&n<0?" − "+(-n):j?" + "+n:n).join("")+"）× "+r.multiplier}</small></td>
+        <td>{points(r.points)}</td><td>{points(g.totals[i])}</td></tr>)}</tbody></table>
+    <p>红桃、猪、羊合计后乘变压器</p>
+    <Ready s={s} session={session}/>
+  </section>;
+  return <section className="board">
+    <div className="field">
+      <div className="stamp">第 {g.round} 局　{g.count+1} / 13 墩</div>
+      {seats.map(i=>{
+        const pos=dirs[(i-me+4)%4];
+        const sold=Object.entries(g.sales).filter(([,x])=>x.owner===i);
+        return <button onClick={ledger} className={"player "+pos+(i===g.turn?" active":"")} key={i}>
+          <Seal seat={i}/><b>{names[i]}{i===me?" · 我":bots[i]?" · 电脑":""}</b>
+          <span>{points(g.totals[i])} 分 · 分牌 {g.pile[i].length}</span>
+          <span className="sold">{sold.map(([c,v])=><em key={c}>{c} {v.type}</em>)}</span>
+        </button>;
+      })}
+      {timed?<div className="auction">
+        <h2>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
+        {selling&&<><div className="clock"><progress max={g.phase==="卖"?15000:5000} value={left}/> {Math.ceil(left/1000)} 秒</div>
+        <p>{g.ready[me]?"已确认，等待其他玩家":!available.length?"没有可卖的牌":available.map(c=>c+" "+labels[special.indexOf(c)]).join("　")}</p>
+        {!!available.length&&!g.ready[me]&&<p>{g.pending[me].length?"已选卖 "+g.pending[me].join(" ")+"，再点取消":"点手牌卖出，超时按所选提交"}</p>}</>}
+      </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card}/></div>)}{!g.trick.length&&<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}
+    </div>
+    <div className="controls" aria-live="polite">
+      {!timed&&<><span>{hint}{mine&&cards.some(c=>g.sales[c]&&!g.led.includes(c[0])&&(!suit||c[0]===suit)&&!playable.includes(c))&&" · 首轮禁出卖牌"}</span><button className="primary" disabled={!playable.includes(pick)} onClick={()=>{session.send({action:"play",card:pick});select("")}}>出牌 {mine&&pick}</button></>}
+      {g.phase==="卖"&&!g.ready[me]&&<button className="primary" onClick={()=>session.send({action:"ready"})}>{g.pending[me].length?"确认卖牌":"不卖"}</button>}
+      {g.phase!=="卖"&&timed&&<span>{g.phase==="发牌"?"每人 13 张":"四家同步倒计时"}</span>}
+    </div>
+    <div className="hand" aria-label="我的手牌">
+      {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{
+        const enabled=selling?!g.ready[me]&&available.includes(c):playable.includes(c);
+        const selected=mine?pick===c:g.pending[me].includes(c);
+        return <button key={c} aria-label={c} aria-pressed={selected} disabled={!enabled}
+          className={(selected?"selected ":"")+(enabled?"enabled ":"")+((mine||selling&&available.length)&&!enabled?"dim":"")}
+          onClick={()=>selling?session.send({action:"sell",card:c}):select(selected?"":c)}>
+          <Card c={c}/>{(selected&&selling||g.sales[c])&&<small>{g.sales[c]?.type||"卖"}</small>}
+        </button>;
+      })}</div>)}
+    </div>
+  </section>;
+}
+
+export default function Table() {
+  const [snap,set]=useState<Snapshot|null>(null);
+  const [busy,wait]=useState(false);
+  const [invite,setInvite]=useState("");
+  const [name,nickname]=useState("");
+  const [copied,copy]=useState(false);
+  const [remove,choose]=useState({seat:0,name:""});
+  const [panel,show]=useState("");
+  const dialog=useRef<HTMLDialogElement>(null);
+  const session=useRef<ReturnType<typeof room>|null>(null);
+  useEffect(()=>{
+    const id=location.hash.slice(1);
+    if(/^[a-z0-9-]{20,64}\.[a-z0-9-]{36}$/i.test(id)) setInvite(id);
+    return ()=>session.current?.stop();
+  },[]);
+  function launch(online:boolean){
+    wait(true);
+    session.current=room(name.trim(),invite,online,s=>{wait(false);set(s);});
+  }
+  function open(key:string){show(key);dialog.current?.showModal();}
+  function exit(){
+    session.current?.stop();
+    session.current=null;
+    set(null);wait(false);copy(false);setInvite("");
+    history.replaceState(null,"",location.pathname);
+    dialog.current?.close();
+  }
+  const game=snap?.game;
+  const home=!snap&&!busy;
+  return <main className="gz">
+    <div className="suits" aria-hidden="true">{["♠","♥","♣","♦"].map(s=><i key={s}>{s}</i>)}</div>
+    <header>{home?<a href="https://www.yeagerzhao.com/zh/product">‹　我的项目</a>:<button onClick={()=>game||snap?.link||snap?.me?open("exit"):exit()}>‹　离桌</button>}
+      {!home&&<strong>311 宿舍拱猪</strong>}
+      <nav>{game&&<button onClick={()=>open("ledger")}>计分区</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
+    </header>
+    {home&&<section className="lobby">
+      <div className="art" role="img" aria-label="猪、羊、红桃和变压器四张特殊牌"/>
+      <h1><span>311</span> 宿舍拱猪</h1><Ornament/>
+      <p>四人一桌，累计 −1000 分就成猪头。</p>
+      <input aria-label="昵称" placeholder="你的昵称（选填）" maxLength={8} value={name} onChange={e=>nickname(e.target.value)}/>
+      <div className="actions">{invite?<><button className="primary" onClick={()=>launch(true)}>加入好友的牌桌</button><button onClick={exit}>返回大厅</button></>:<>
+        <button className="primary" onClick={()=>launch(false)}>单人练习</button><button onClick={()=>launch(true)}>好友开房</button></>}</div>
+    </section>}
+    {busy&&<p>正在连接牌桌…</p>}
+    {snap?.error&&<section><p>{snap.error}</p><button onClick={exit}>返回大厅</button></section>}
+    {snap&&!snap.error&&!game&&<section className="waiting">
+      <h1>好友牌桌</h1><Ornament/>
+      <p>{snap.me?"入座后点击准备，等待房主发牌。":"将邀请链接发给好友，开局后空位由电脑补齐。"}</p>
+      <div className="chairs">{snap.names.map((n,i)=><span key={i}><Seal seat={i}/>{n||"空位"}{i===snap.me?" · 我":""}<small>{i===0?"房主":!n?"等待加入":snap.prepared[i]?"已准备":"未准备"}</small>
+        {!snap.me&&i>0&&n&&<button onClick={()=>{choose({seat:i,name:n});open("kick");}}>移出</button>}</span>)}</div>
+      {!snap.me&&<input readOnly aria-label="邀请链接" onFocus={e=>e.target.select()} value={snap.link}/>}
+      <div className="actions">{!snap.me&&<button onClick={async()=>{try{await navigator.clipboard.writeText(snap.link);copy(true);}catch{document.querySelector("input")?.select();}}}>{copied?"已复制":"复制邀请链接"}</button>}
+      {session.current&&<Ready s={snap} session={session.current}/>}</div>
+      <p>{snap.me?"等待房主发牌。":"请保持本页在前台，房主离桌会结束房间。"}</p>
+    </section>}
+    {game&&session.current&&<TableGame s={snap} session={session.current} ledger={()=>open("ledger")}/>}
+    <dialog ref={dialog} onClose={()=>show("")}>
+      <button className="close" aria-label="关闭" onClick={()=>dialog.current?.close()}>×</button>
+      {panel==="rules"?<Rules/>:panel==="ledger"&&game?<Ledger g={game} names={snap.names}/>:panel==="kick"?<>
+        <h2>移出 {remove.name}？</h2><p>旧邀请链接将失效，已入座的其他人不受影响。请复制新链接邀请好友。</p>
+        <button className="primary" onClick={()=>{session.current?.kick(remove.seat,remove.name);copy(false);dialog.current?.close();}}>确认移出</button></>:panel==="exit"?<>
+        <h2>要离开牌桌吗？</h2><p>{snap?.link&&!snap.me?"你是房主，离开会结束所有人的对局。":"离开后无法恢复本次对局。"}</p>
+        <button className="primary" onClick={exit}>确认离桌</button></>:null}
+    </dialog>
+  </main>;
+}

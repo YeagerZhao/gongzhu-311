@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 330">
+<defs>
+ <filter id="shade" x="-30%" y="-30%" width="180%" height="180%"><feDropShadow dx="1" dy="9" stdDeviation="7" flood-color="#041b18" flood-opacity=".38"/></filter>
+ <g id="card">
+ <rect x="-87" y="-125" width="174" height="250" rx="12" fill="#fffbec" stroke="#d1bb8c" stroke-width="1.5"/>
+ <rect x="-54" y="-109" width="108" height="218" rx="3" fill="#113e39" stroke="#bd9454" stroke-width="2"/>
+ <path d="M-49-104H49V104H-49Z M-49-78l26-26M49-78l-26-26M-49 78l26 26M49 78l-26 26" stroke="#deb675" fill="none"/>
+ </g>
+ <g id="spark" fill="#ffdb8d"><path d="M0-12Q1-1 8 0Q1 1 0 12Q-1 1-8 0Q-1-1 0-12"/></g>
+ <g id="crown" stroke="#552a26" stroke-width="2.5" fill="#efb54c"><path d="M-23 3l-5-24 16 10 12-18 12 18 16-10-5 24Z"/><circle r="4" cy="-9" fill="#bd3438"/></g>
+ <g id="pig" stroke="#482c28" stroke-width="2.8" stroke-linejoin="round">
+ <path d="M-38 30Q-33-1 0-2Q33-1 38 30L0 51Z" fill="#bc393e"/>
+ <path d="M-27 13L0 37 27 13M-31 23L0 48 31 23" fill="none" stroke="#f4cb74" stroke-width="5"/>
+ <g fill="#f2a48b"><path d="M-26-7Q-55-52-27-45L0-28 27-45Q55-52 26-7Z"/>
+ <path d="M-29-21Q-26-40 0-40T29-21Q48 18 0 20T-29-21Z" fill="#ffc2a8"/></g>
+ <g fill="#41271f" stroke="none"><circle cx="-16" cy="-11" r="3"/><circle cx="16" cy="-11" r="3"/></g>
+ <path d="M-28-3h8m40 0h8" stroke="#ee836b" stroke-width="5"/>
+ <ellipse cy="2" rx="16" ry="11" fill="#f79882"/><path d="M-6-1v6M6-1v6" stroke-width="4" stroke-linecap="round"/>
+ <use href="#crown" transform="translate(0 -36) scale(.85)"/>
+ </g>
+ <g id="sheep" stroke="#482c28" stroke-width="2.7">
+ <path d="M-41 32Q-29-7 0-5T41 32L0 50Z" fill="#6595a5"/>
+ <path d="M-31 14L0 42 31 14" stroke="#f9cc73" fill="none" stroke-width="5"/>
+ <path d="M-29-13C-64-48-19-48 0-29C20-48 64-48 29-13Q55 0 22 2L0-15-22 2Q-55 0-29-13Z" fill="#e9af58"/>
+ <path d="M-25-15Q-25 20 0 21Q25 20 25-15L0-37Z" fill="#f9d2af"/>
+ <path d="M-29-16Q-43-32-26-38Q-23-54-10-47Q0-60 11-47Q27-54 28-37Q42-30 29-16Q20-10 12-17Q0-8-12-17Q-24-10-29-16Z" fill="#fffbec"/>
+ <path d="M-13-8v5m26-5v5M-4 3l4 3 4-3M0 6v5" stroke-linecap="round"/>
+ <use href="#crown" transform="translate(0 -48) scale(.58)"/>
+ </g>
+ <g id="ace"><use href="#card"/><text x="-71" y="-91">A<tspan x="-71" dy="25">♥</tspan></text><path d="M0 45C-114-46-31-81 0-37C31-81 114-46 0 45Z" stroke="#ffdb8d" stroke-width="3" transform="scale(.8)"/></g>
+ <g id="ten"><use href="#card"/><text x="70" y="91" transform="rotate(180 70 91)">10<tspan x="70" dy="25">♣</tspan></text><text x="70" y="-91">10<tspan x="70" dy="25">♣</tspan></text>
+ <path d="M8-67L-38 8H-6L-14 67 38-10H6Z" fill="#ffd488"/></g>
+ <g id="queen"><use href="#card"/><text x="-71" y="-91">Q<tspan x="-71" dy="25">♠</tspan></text><text x="-71" y="-91" transform="rotate(180)">Q<tspan x="-71" dy="25">♠</tspan></text>
+ <use href="#pig" y="-35"/><use href="#pig" y="-35" transform="rotate(180)"/><use href="#spark" x="35" y="-82"/><use href="#spark" x="-35" y="82"/></g>
+ <g id="jack"><use href="#card"/><text x="71" y="-91">J<tspan x="71" dy="25">♦</tspan></text><text x="71" y="-91" transform="rotate(180)">J<tspan x="71" dy="25">♦</tspan></text>
+ <use href="#sheep" y="-35"/><use href="#sheep" y="-35" transform="rotate(180)"/><use href="#spark" x="35" y="-82"/><use href="#spark" x="-35" y="82"/></g>
+</defs>
+<g font-family="Georgia,serif" font-size="28" font-weight="bold" text-anchor="middle" fill="#172d31" filter="url(#shade)">
+<use href="#ace" transform="translate(158 171) rotate(-19)" fill="#bc303a"/>
+<use href="#ten" transform="translate(502 171) rotate(19)"/>
+<use href="#jack" transform="translate(402 147) rotate(7)" fill="#bc303a"/>
+<use href="#queen" transform="translate(258 147) rotate(-7)"/>
+</g></svg>

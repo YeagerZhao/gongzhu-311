@@ -1,0 +1,157 @@
+import type { DataConnection, Peer } from "peerjs";
+import { advance, botCard, botSale, deal, move, seats, view, type Game, type Move } from "./game";
+
+export type Snapshot = {
+  me:number; names:string[]; bots:boolean[]; game:Game|null; link:string;
+  prepared:boolean[]; error?:string;
+};
+const animals=["小猪","小羊","小鹿","小熊"];
+export function room(name:string, invite:string, online:boolean, update:(s:Snapshot)=>void) {
+  let peer:Peer|undefined, host:DataConnection|undefined, stopped=false;
+  let game:Game|null=null, link="", timer:ReturnType<typeof setTimeout>|undefined;
+  let code="", revision=0, lastReceived=0;
+  const connections=new Map<number,DataConnection>();
+  const names=[name||animals[0],"","",""];
+  const bots=[false,true,true,true];
+  const prepared=[true,false,false,false];
+  function fail(error:string){
+    if(stopped)return;
+    update({me:0,names:[],bots:[],prepared:[],game:null,link:"",error});
+    stop();
+  }
+  function stop(){
+    stopped=true;
+    clearTimeout(timer);
+    clearTimeout(timeout);
+    peer?.destroy();
+  }
+  const timeout=setTimeout(()=>fail("连接超时，请检查网络或重新开房。"),18000);
+  function publish(only?:number) {
+    for(const i of seats) {
+      if(bots[i] || (only!==undefined&&only!==i)) continue;
+      const snap={me:i,names:[...names],bots:[...bots],prepared:[...prepared],game:game?view(game,i):null,link:i?"":link};
+      if(i===0) update(structuredClone(snap));
+      else connections.get(i)?.send({...snap,revision,remaining:game?game.deadline-Date.now():0});
+    }
+  }
+  function schedule() {
+    clearTimeout(timer);
+    const g=game;
+    if(!g || stopped) return;
+    if(["天","地","卖"].includes(g.phase)) {
+      for(const i of seats) if(bots[i]&&!g.ready[i]) botSale(g,i);
+    }
+    publish();
+    if(g.phase==="结算") return;
+    if(g.phase==="出牌") {
+      if(!bots[g.turn]) return;
+      timer=setTimeout(()=>{
+        move(g,g.turn,{action:"play",card:botCard(g)});
+        schedule();
+      },650);
+    } else {
+      const delay=Math.max(1,g.deadline-Date.now()+1);
+      timer=setTimeout(()=>{advance(g);schedule()},g.phase==="发牌"?Math.min(150,delay):delay);
+    }
+  }
+  function act(i:number,m:Move) {
+    if(stopped || !m) return;
+    if(!game||game.phase==="结算"){
+      if(i && m.action==="ready"){prepared[i]=!prepared[i];publish();}
+      return;
+    }
+    if(!move(game,i,m))return;
+    if(m.action==="sell" || (m.action==="ready"&&game.phase==="卖")) publish(i);
+    else schedule();
+  }
+  function start() {
+    if(stopped||invite||(game&&game.phase!=="结算")||seats.some(i=>!bots[i]&&!prepared[i])) return;
+    seats.forEach(i=>{
+      if(bots[i]) names[i]=animals[i];
+      prepared[i]=i===0;
+    });
+    revision++;
+    game=deal(game&&!game.over?game:undefined);
+    schedule();
+  }
+  function renew(){
+    code=crypto.randomUUID();
+    link=location.origin+location.pathname+"#"+peer!.id+"."+code;
+  }
+  function refuse(conn:DataConnection,error:string){
+    conn.send({error});
+    setTimeout(()=>conn.close(),600);
+  }
+  function kick(i:number,expected:string){
+    const conn=connections.get(i);
+    if(game||!conn||names[i]!==expected)return;
+    connections.delete(i);
+    prepared[i]=false;
+    names[i]="";
+    bots[i]=true;
+    renew();
+    refuse(conn,"房主已将你移出牌桌。");
+    publish();
+  }
+  function accept(conn:DataConnection) {
+    conn.on("open",()=>{
+      if(!code||conn.metadata?.code!==code) return refuse(conn,"邀请已失效，请向房主索取新链接。");
+      const i=bots.indexOf(true);
+      if(game||i<0) return refuse(conn,game?"这桌已经开局了。":"这桌已经坐满了。");
+      const nick=conn.metadata?.name;
+      names[i]=(typeof nick==="string"?nick.trim().slice(0,8):"")||animals[i];
+      connections.set(i,conn);
+      bots[i]=false;
+      conn.on("data",data=>{
+        const m=data as Move & {revision:number};
+        if(connections.get(i)===conn && m?.revision===revision) act(i,m);
+      });
+      function leave(){
+        if(stopped||connections.get(i)!==conn) return;
+        connections.delete(i);
+        bots[i]=true;
+        prepared[i]=false;
+        names[i]=game?animals[i]:"";
+        if(game) schedule();
+        else publish();
+      }
+      conn.on("close",leave);
+      conn.on("error",leave);
+      publish();
+    });
+  }
+  async function connect(){
+    const {Peer}=await import("peerjs");
+    if(stopped)return;
+    const p=peer=new Peer();
+    p.on("error",e=>{
+      if(e.type==="peer-unavailable") fail("找不到房间，请确认房主仍在线。");
+      else if(!link&&!host?.open) fail("联机服务连接失败，请换个网络再试。");
+    });
+    if(!invite) p.on("connection",accept);
+    p.on("open",()=>{
+      if(!invite) {
+        clearTimeout(timeout);
+        if(!link) renew();
+        publish();
+        return;
+      }
+      if(host)return;
+      const [id,key]=invite.split(".");
+      host=p.connect(id,{reliable:true,metadata:{name,code:key}});
+      host.on("data",data=>{
+        clearTimeout(timeout);
+        const s=data as Snapshot & {remaining:number;revision:number};
+        if(s.error) return fail(s.error);
+        lastReceived=s.revision;
+        if(s.game) s.game.deadline=Date.now()+s.remaining;
+        update(s);
+      });
+      host.on("close",()=>fail("与房主的连接已断开。"));
+      host.on("error",()=>fail("与房主的连接出现问题。"));
+    });
+  }
+  if(online) connect().catch(()=>fail("无法启动联机，请使用支持 WebRTC 的浏览器。"));
+  else { clearTimeout(timeout);start(); }
+  return {stop,start,kick,send(m:Move){if(invite)host?.send({...m,revision:lastReceived});else act(0,m);}};
+}
