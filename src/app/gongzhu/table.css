@@ -1,12 +1,12 @@
 body:has(.gz){margin:0;background:#07332e}
 .gz,.gz *{box-sizing:border-box}
-.gz{--gold:#ffda8c;--ivory:#fffbec;--ink:#132d2a;--red:#b52435;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 38%,#216a53 0%,#10493e 50%,#062e2b 100%);color:var(--ivory);font:16px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;text-align:center;padding:64px 10px max(18px,env(safe-area-inset-bottom))}
+.gz{--gold:#ffda8c;--ivory:#fffbec;--ink:#132d2a;--red:#b52435;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 38%,#216a53 0%,#10493e 50%,#062e2b 100%);color:var(--ivory);font:450 16px/1.5 "Noto Sans SC Variable","PingFang SC","Microsoft YaHei",sans-serif;text-align:center;padding:64px 10px max(18px,env(safe-area-inset-bottom))}
 .gz:before,.gz:after{content:"";position:absolute;pointer-events:none;z-index:-1}
 .gz:before{inset:0;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");opacity:.1}
 .gz:after{inset:12px;border:1px solid #dabb795e;outline:1px solid #dabb792e;outline-offset:4px;border-radius:25px}
 .gz header,.gz nav,.gz .actions,.gz .controls,.gz .clock{display:flex;align-items:center;justify-content:center;gap:12px}
 .gz header{position:absolute;top:22px;left:4%;right:4%;justify-content:space-between;color:var(--gold);font-size:15px}
-.gz h1,.gz h2,.gz header strong,.gz .watermark{font-weight:800;font-family:"Noto Serif SC Variable","Songti SC","STSong",SimSun,serif;letter-spacing:.05em}
+.gz h1,.gz h2,.gz header strong,.gz .watermark{font-weight:800;font-family:"Noto Sans SC Variable","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.05em}
 .gz h1{font-size:clamp(32px,5vw,62px);margin:0;line-height:1.35}
 .gz h2{margin:0;color:var(--gold);font-size:clamp(20px,3vw,27px)}
 .gz p{margin:10px auto 22px;color:#d1e4d7}
@@ -49,6 +49,7 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .actions{margin:14px auto;gap:12px}
 .gz .actions button{flex:1;padding:13px 4px;font-size:17px}
 .gz .waiting,.gz .result{width:min(91%,530px)}
+.gz .validity{font-size:14px;margin:10px auto;color:var(--gold);font-variant-numeric:tabular-nums}
 .gz .chairs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:20px}
 .gz .chairs>span{padding:13px 3px;background:#052e2a7a;border-radius:10px;overflow-wrap:anywhere}
 .gz .chairs small,.gz .result small{display:block;color:var(--gold);margin:5px 0;font-size:13px}
@@ -166,11 +167,11 @@ body:has(.gz){margin:0;background:#07332e}
  .gz td,.gz th{padding:2px}
 }
 /* Hand-lettered titles, engraved controls, tabular game information. */
-.gz h1,.gz h2,.gz .pig-medal>span{font-family:"Ma Shan Zheng","Kaiti SC",KaiTi,serif;font-weight:400}
+.gz .lobby h1,.gz .waiting h1,.gz .result h1,.gz .pig-medal>span{font-family:"Ma Shan Zheng","Kaiti SC",KaiTi,serif;font-weight:400}
 .gz .lobby h1,.gz .waiting h1,.gz .result h1{font-weight:400;letter-spacing:.065em}
 .gz .lobby h1 span{font-size:.95em;vertical-align:.035em}
 .gz .lobby h1{font-size:clamp(40px,min(11.3vw,9dvh),77px)}
-.gz .actions button,.gz .controls button,.gz button.primary,.gz header button,.gz header a,.gz dialog h3{font-family:"Noto Serif SC Variable","Songti SC",serif;font-weight:800}
+.gz .actions button,.gz .controls button,.gz button.primary,.gz header button,.gz header a,.gz dialog h3{font-family:"Noto Sans SC Variable","PingFang SC","Microsoft YaHei",sans-serif;font-weight:750}
 .gz .actions button,.gz button.primary,.gz .chairs button{--line:#c89e5c;position:relative;isolation:isolate;border-radius:13px 4px;background:linear-gradient(#185849,#073b34);border:1px solid #ffd989;box-shadow:0 3px #082721,0 5px 10px #011b195c;color:#fff0c9;text-shadow:0 1px #052f27;transition:translate .14s,filter .15s}
 .gz button.primary{--line:#a75d2e;background:linear-gradient(155deg,#ffebb6,#f8cb78 60%,#e7a75d);color:#432816;border-color:#ffefa8;box-shadow:0 3px #904e27,0 5px 14px #001a195c;text-shadow:0 1px #fff4b8}
 .gz .actions button:before,.gz button.primary:before,.gz .chairs button:before{content:"";position:absolute;inset:3px;border:1px solid var(--line);border-radius:10px 2px;opacity:.82;pointer-events:none}

@@ -1,5 +1,5 @@
 import Table from "./Table";
-import "@fontsource-variable/noto-serif-sc";
+import "@fontsource-variable/noto-sans-sc";
 import "@fontsource/ma-shan-zheng";
 import "./table.css";
 

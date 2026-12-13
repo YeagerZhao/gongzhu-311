@@ -2,14 +2,14 @@ import type { DataConnection, Peer } from "peerjs";
 import { advance, botCard, botSale, deal, move, seats, view, type Game, type Move } from "./game";
 
 export type Snapshot = {
-  me:number; names:string[]; bots:boolean[]; game:Game|null; link:string;
+  me:number; names:string[]; bots:boolean[]; game:Game|null; link:string; expires:number;
   prepared:boolean[]; error?:string;
 };
 const animals=["小猪","小羊","小鹿","小熊"];
 export function room(name:string, invite:string, online:boolean, update:(s:Snapshot)=>void) {
   let peer:Peer|undefined, host:DataConnection|undefined, stopped=false;
   let game:Game|null=null, link="", timer:ReturnType<typeof setTimeout>|undefined;
-  let code="", revision=0, lastReceived=0;
+  let code="", expires=0, revision=0, lastReceived=0;
   const watches=new Set<ReturnType<typeof setInterval>>();
   // Closing a mobile tab can leave a WebRTC channel apparently open.
   function watch(conn:DataConnection,onLost:()=>void){
@@ -32,7 +32,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   const prepared=[true,false,false,false];
   function fail(error:string){
     if(stopped)return;
-    update({me:0,names:[],bots:[],prepared:[],game:null,link:"",error});
+    update({me:0,names:[],bots:[],prepared:[],game:null,link:"",expires:0,error});
     stop();
   }
   function stop(){
@@ -46,7 +46,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   function publish(only?:number) {
     for(const i of seats) {
       if(bots[i] || (only!==undefined&&only!==i)) continue;
-      const snap={me:i,names:[...names],bots:[...bots],prepared:[...prepared],game:game?view(game,i):null,link:i?"":link};
+      const snap={me:i,names:[...names],bots:[...bots],prepared:[...prepared],game:game?view(game,i):null,link:i?"":link,expires};
       if(i===0) update(structuredClone(snap));
       else connections.get(i)?.send({...snap,revision,remaining:game?game.deadline-Date.now():0});
     }
@@ -93,6 +93,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   }
   function renew(){
     code=crypto.randomUUID();
+    expires=Date.now()+3*60*60*1000;
     link=location.origin+location.pathname+"#"+peer!.id+"."+code;
   }
   function refuse(conn:DataConnection,error:string){
@@ -112,7 +113,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   }
   function accept(conn:DataConnection) {
     conn.on("open",()=>{
-      if(!code||conn.metadata?.code!==code) return refuse(conn,"邀请已失效，请向房主索取新链接。");
+      if(!code||Date.now()>=expires||conn.metadata?.code!==code) return refuse(conn,"邀请已失效，请向房主索取新链接。");
       const i=bots.indexOf(true);
       if(game||i<0) return refuse(conn,game?"这桌已经开局了。":"这桌已经坐满了。");
       const nick=conn.metadata?.name;
@@ -174,5 +175,5 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   }
   if(online) connect().catch(()=>fail("无法启动联机，请使用支持 WebRTC 的浏览器。"));
   else { clearTimeout(timeout);start(); }
-  return {stop,start,kick,send(m:Move){if(invite)host?.send({...m,revision:lastReceived});else act(0,m);}};
+  return {stop,start,kick,refresh(){if(!invite&&link&&!game){renew();publish();}},send(m:Move){if(invite)host?.send({...m,revision:lastReceived});else act(0,m);}};
 }
