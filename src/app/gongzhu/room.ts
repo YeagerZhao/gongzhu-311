@@ -2,11 +2,12 @@ import type { DataConnection, Peer } from "peerjs";
 import { advance, botCard, botSale, deal, move, seats, view, type Game, type Move } from "./game";
 
 export type Snapshot = {
-  me:number; names:string[]; bots:boolean[]; game:Game|null; link:string; expires:number;
+  me:number; names:string[]; avatars:number[]; bots:boolean[]; game:Game|null; link:string; expires:number;
   prepared:boolean[]; error?:string;
 };
+export const icons=["皇冠猪","小羊","闪电","红心","黑桃","梅花","魔方","仓鼠","桃子","锅铲子"];
 const animals=["小猪","小羊","小鹿","小熊"];
-export function room(name:string, invite:string, online:boolean, update:(s:Snapshot)=>void) {
+export function room(name:string, avatar:number, invite:string, online:boolean, update:(s:Snapshot)=>void) {
   let peer:Peer|undefined, host:DataConnection|undefined, stopped=false;
   let game:Game|null=null, link="", timer:ReturnType<typeof setTimeout>|undefined;
   let code="", expires=0, revision=0, lastReceived=0;
@@ -28,11 +29,12 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   }
   const connections=new Map<number,DataConnection>();
   const names=[name||animals[0],"","",""];
+  const avatars=[avatar,1,2,3];
   const bots=[false,true,true,true];
   const prepared=[true,false,false,false];
   function fail(error:string){
     if(stopped)return;
-    update({me:0,names:[],bots:[],prepared:[],game:null,link:"",expires:0,error});
+    update({me:0,names:[],avatars:[],bots:[],prepared:[],game:null,link:"",expires:0,error});
     stop();
   }
   function stop(){
@@ -46,7 +48,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   function publish(only?:number) {
     for(const i of seats) {
       if(bots[i] || (only!==undefined&&only!==i)) continue;
-      const snap={me:i,names:[...names],bots:[...bots],prepared:[...prepared],game:game?view(game,i):null,link:i?"":link,expires};
+      const snap={me:i,names:[...names],avatars:[...avatars],bots:[...bots],prepared:[...prepared],game:game?view(game,i):null,link:i?"":link,expires};
       if(i===0) update(structuredClone(snap));
       else connections.get(i)?.send({...snap,revision,remaining:game?game.deadline-Date.now():0});
     }
@@ -106,6 +108,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
     connections.delete(i);
     prepared[i]=false;
     names[i]="";
+    avatars[i]=i;
     bots[i]=true;
     renew();
     refuse(conn,"房主已将你移出牌桌。");
@@ -117,6 +120,8 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
       const i=bots.indexOf(true);
       if(game||i<0) return refuse(conn,game?"这桌已经开局了。":"这桌已经坐满了。");
       const nick=conn.metadata?.name;
+      const icon=conn.metadata?.avatar;
+      avatars[i]=Number.isInteger(icon)&&icon>=0&&icon<icons.length?icon:i;
       names[i]=(typeof nick==="string"?nick.trim().slice(0,8):"")||animals[i];
       connections.set(i,conn);
       bots[i]=false;
@@ -129,6 +134,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
         connections.delete(i);
         bots[i]=true;
         prepared[i]=false;
+        avatars[i]=i;
         names[i]=game?animals[i]:"";
         if(game) schedule();
         else publish();
@@ -157,7 +163,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
       }
       if(host)return;
       const [id,key]=invite.split(".");
-      host=p.connect(id,{reliable:true,metadata:{name,code:key}});
+      host=p.connect(id,{reliable:true,metadata:{name,avatar,code:key}});
       const channel=host;
       channel.on("open",()=>watch(channel,()=>fail("与房主的连接已断开。")));
       host.on("data",data=>{

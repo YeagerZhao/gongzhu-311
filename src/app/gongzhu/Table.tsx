@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { labels, legal, options, rank, seats, sortHand, special, type Game } from "./game";
-import { room, type Snapshot } from "./room";
+import { icons, room, type Snapshot } from "./room";
 
 const points=(n:number)=>n>0?"+"+n:String(n);
 const red=(c:string)=>c[0]==="♥"||c[0]==="♦";
@@ -16,6 +16,32 @@ function Seal({seat}:{seat:number}) {
     <circle r="52" fill="#0c3530" stroke="#d5ab66" strokeWidth="3"/>
     {seat<2?<use href={"/gongzhu.svg#"+(seat===0?"pig":"sheep")} transform="translate(0 8) scale(.82)"/>:
     seat===2?<path d="M8-38L-24 5H-4L-10 38 24-5H4Z" fill="#ffcd72" stroke="#fff2c6" strokeWidth="2"/>:
+    seat===6?<g stroke="#16302e" strokeWidth="2.7" strokeLinejoin="round">
+      <path fill="#ffd957" d="M0-42L37-23 0-3-37-23Z"/><path fill="#e6543f" d="M-37-23L0-3V42L-37 20Z"/>
+      <path fill="#58bdeb" d="M0-3L37-23V20L0 42Z"/>
+      <path fill="none" d="M-25-29L12-10V35M-12-36L25-16V28M25-29L-12-10V35M12-36L-25-16V28M-37-9L0 12 37-9M-37 6L0 27 37 6"/>
+    </g>:
+    seat===7?<g stroke="#593225" strokeWidth="2.7">
+      {[-25,25].map(x=><g key={x}><circle cx={x} cy="-22" r="13" fill="#eaa055"/><circle cx={x} cy="-22" r="7" fill="#f09488"/></g>)}
+      <path d="M-35 0C-35-44 35-44 35 0C54 42-54 42-35 0Z" fill="#efaf60"/>
+      <path fill="#fff3d9" stroke="none" d="M-36 5Q-9 11-6-20Q0-30 6-20Q9 11 36 5C46 38-46 38-36 5Z"/>
+      {[-17,17].map(x=><circle key={x} cx={x} cy="-3" r="4" fill="#2f201c"/>)}
+      <path d="M-5 6H5L0 11Z" fill="#ee7976"/><path d="M-9 14Q-5 19 0 12Q5 19 9 14" fill="none"/>
+    </g>:
+    seat===8?<g strokeWidth="2.4" strokeLinejoin="round">
+      <path d="M1-17Q7-43 37-35Q24-13 1-17M1-17Q-8-38-29-36Q-24-19 1-17" fill="#7ec477" stroke="#225738"/>
+      <path d="M0 39C-70 5-27-41 0-18C27-41 70 5 0 39Z" fill="#ffad95" stroke="#a04444"/>
+      <path d="M0-18Q19-6 3 22" stroke="#d26064" fill="none"/>
+      <path d="M-25 0Q-24-8-17-11" stroke="#fff2cb" strokeWidth="6" strokeLinecap="round"/>
+    </g>:
+    seat===9?<g transform="rotate(36)">
+      <rect x="-5" y="-19" width="10" height="58" rx="4" fill="#a9bdc5"/>
+      <rect x="-8" y="8" width="16" height="37" rx="6" fill="#de8347" stroke="#622f22" strokeWidth="2"/>
+      <circle cy="36" r="3" fill="#552b1f"/>
+      <path d="M-23-42H23L21-14Q18-5 5-4H-5Q-18-5-21-14Z" fill="#e5eef0" stroke="#799198" strokeWidth="2"/>
+      <path d="M-11-33V-15M0-33V-15M11-33V-15" stroke="#38534f" strokeWidth="5" strokeLinecap="round"/>
+    </g>:
+    seat>3?<text x="0" y="26" textAnchor="middle" fontSize="82" fontFamily="Georgia,serif" fill="#ffe2a3">{seat===4?"♠":"♣"}</text>:
     <path d="M0 32C-69-14-23-45 0-20C23-45 69-14 0 32Z" fill="#e75d50" stroke="#ffc77b" strokeWidth="3"/>}
   </svg>;
 }
@@ -129,7 +155,7 @@ function TableGame({s,session,ledger}:{s:Snapshot;session:ReturnType<typeof room
         const pos=dirs[(i-me+4)%4];
         const sold=Object.entries(g.sales).filter(([,x])=>x.owner===i);
         return <button onClick={ledger} className={"player "+pos+(i===g.turn?" active":"")} key={i}>
-          <Seal seat={i}/><b>{names[i]}{i===me?" · 我":bots[i]?" · 电脑":""}</b>
+          <Seal seat={s.avatars[i]}/><b>{names[i]}{i===me?" · 我":bots[i]?" · 电脑":""}</b>
           <span>{points(g.totals[i])} 分 · 分牌 {g.pile[i].length}</span>
           <span className="sold">{sold.map(([c,v])=><em key={c}>{c} {v.type}</em>)}</span>
         </button>;
@@ -164,6 +190,7 @@ export default function Table() {
   const [snap,set]=useState<Snapshot|null>(null);
   const [busy,wait]=useState(false);
   const [invite,setInvite]=useState("");
+  const [avatar,setAvatar]=useState(0);
   const [name,nickname]=useState("");
   const [copied,copy]=useState(false);
   const [expired,mark]=useState(false);
@@ -185,7 +212,7 @@ export default function Table() {
   },[]);
   function launch(online:boolean){
     wait(true);
-    session.current=room(name.trim(),invite,online,s=>{wait(false);set(s);});
+    session.current=room(name.trim(),avatar,invite,online,s=>{wait(false);set(s);});
   }
   function open(key:string){show(key);dialog.current?.showModal();}
   function exit(){
@@ -207,6 +234,9 @@ export default function Table() {
       <div className="art" role="img" aria-label="猪、羊、红桃和变压器四张特殊牌"/>
       <h1><span>311</span> 宿舍拱猪</h1><Ornament/>
       <p>四人一桌，累计 −1000 分就成猪头。</p>
+      <div className="avatars" role="group" aria-label="选择头像">
+        {icons.map((title,i)=><button key={title} title={title} aria-label={title} aria-pressed={i===avatar} onClick={()=>setAvatar(i)}><Seal seat={i}/></button>)}
+      </div>
       <input aria-label="昵称" placeholder="你的昵称（选填）" maxLength={8} value={name} onChange={e=>nickname(e.target.value)}/>
       <div className="actions">{invite?<><button className="primary" onClick={()=>launch(true)}>加入好友的牌桌</button><button onClick={exit}>返回大厅</button></>:<>
         <button className="primary" onClick={()=>launch(false)}>单人练习</button><button onClick={()=>launch(true)}>好友开房</button></>}</div>
@@ -216,7 +246,7 @@ export default function Table() {
     {snap&&!snap.error&&!game&&<section className="waiting">
       <h1>好友牌桌</h1><Ornament/>
       <p>{snap.me?"入座后点击准备，等待房主发牌。":"将邀请链接发给好友，开局后空位由电脑补齐。"}</p>
-      <div className="chairs">{snap.names.map((n,i)=><span key={i}><Seal seat={i}/>{n||"空位"}{i===snap.me?" · 我":""}<small>{i===0?"房主":!n?"等待加入":snap.prepared[i]?"已准备":"未准备"}</small>
+      <div className="chairs">{snap.names.map((n,i)=><span key={i}>{n?<Seal seat={snap.avatars[i]}/>:<span className="empty-seat" aria-hidden="true">＋</span>}{n||"空位"}{i===snap.me?" · 我":""}<small>{i===0?"房主":!n?"等待加入":snap.prepared[i]?"已准备":"未准备"}</small>
         {!snap.me&&i>0&&n&&<button onClick={()=>{choose({seat:i,name:n});open("kick");}}>移出</button>}</span>)}</div>
       {!snap.me&&<div className="validity">{expired?"邀请已过期，已入座玩家不受影响":"链接有效 5 小时 · "+new Date(snap.expires).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})+" 失效"}</div>}
       {!snap.me&&!expired&&<input readOnly aria-label="邀请链接" onFocus={e=>e.target.select()} value={snap.link}/>}
