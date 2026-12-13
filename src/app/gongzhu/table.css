@@ -58,8 +58,8 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .watermark{line-height:1.12}
 .gz .result,.gz .player,.gz .ledger,.gz .stamp{font-variant-numeric:tabular-nums}
 .gz .stamp{letter-spacing:.03em}
-.gz .player .seal{grid-row:1/3;align-self:center}
-.gz .player .sold{grid-column:1/-1}
+.gz .player .seal{grid-row:1/4;align-self:center}
+.gz .player .sold{grid-column:1/-1;max-width:100%;gap:4px}
 .gz .actions button,.gz .controls button{font-weight:700;letter-spacing:.05em}
 .gz .player.active b:before{content:"◆ ";font-size:.75em}
 .gz .lobby p{letter-spacing:.04em}
@@ -74,20 +74,45 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .chairs small,.gz .result small{display:block;color:var(--gold);margin:5px 0;font-size:13px}
 .gz .chairs button{font-size:14px;min-height:35px;padding:4px 10px}
 .gz .board{width:min(100%,1230px);height:calc(100dvh - 95px);min-height:510px;display:flex;flex-direction:column;gap:10px;justify-content:center;--w:min(7.1vw,12.5vh,108px);--played:min(8.2vw,11.6vh,99px)}
-.gz .field{flex:1;position:relative;width:96%;margin:auto;max-height:730px}
+.gz .field{flex:1;display:grid;grid-template-rows:auto minmax(0,1fr) auto;position:relative;width:96%;margin:auto;max-height:730px}
 .gz .field:before{content:"";position:absolute;inset:7% 6%;border-radius:45%;border:2px solid #e5bf6733;outline:1px solid #e5bf672d;outline-offset:6px}
-.gz .stamp{position:absolute;left:3%;color:#d7e6d7;font-size:14px}
+.gz .stamp{position:absolute;top:0;display:flex;gap:10px;flex-wrap:wrap;max-width:22%;justify-content:flex-start;left:3%;color:#d7e6d7;font-size:14px}
 .gz .player{position:absolute;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:7px;justify-items:center;border:1px solid #d1c48836;background:#072e2ad9;border-radius:15px;min-width:132px;padding:8px 12px;max-width:22%;min-height:0}
 .gz .player b{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .gz .player>span{font-size:13px;color:#c4ddd2}
 .gz .player.active{border-color:#ffda8c;box-shadow:0 0 14px #ffe17e36;color:var(--gold)}
-.gz .sold{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
-.gz em,.gz .chip{display:inline-block;padding:1px 5px;border-radius:4px;background:var(--ivory);color:var(--ink);font-weight:bold;font-style:normal;margin:3px 0 0}
+.gz .player .score-total{font-weight:750;color:#ffdf92;font-size:15px;animation:score-in .38s ease-out}
+.gz .player .score-round{font-size:12px}
+@keyframes score-in{from{transform:translateY(3px);color:#fff}}
+.gz .sold{display:flex;flex-wrap:wrap;justify-content:center}
+.gz [data-tier="天"]{--tint:#ffe4a0;--rim:#ffce52;--halo:#ffbf39a6}
+.gz [data-tier="地"]{--tint:#ebdaff;--rim:#d0a0ff;--halo:#b969ffb8}
+.gz .sale{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;gap:3px;padding:2px 5px;line-height:1.35;font-size:13px;font-weight:750;white-space:nowrap;margin:3px 0 0;border-radius:5px;background:var(--tint,var(--ivory));color:#142825;font-variant-numeric:tabular-nums}
+.gz .sale strong{font-weight:800}
+.gz .chip:is([data-tier="天"],[data-tier="地"]){background:var(--tint)}
+.gz .auction h2[data-tier]{color:var(--tint,var(--gold));text-shadow:0 0 14px var(--halo,transparent)}
+.gz :is(.sale,.chip,.card):is([data-tier="天"],[data-tier="地"]){box-shadow:0 0 0 1px var(--rim),0 0 10px var(--halo)}
+.gz .card:is([data-tier="卖"],[data-tier="强"]){box-shadow:inset 0 0 0 2px #55c9bd,0 0 5px #51bdb788}
+.gz .card:is([data-tier="天"],[data-tier="地"]){background:linear-gradient(140deg,var(--tint),#fffcef 35% 65%,var(--tint))}
+.gz .suits i:nth-child(even){color:#f07768}
+.gz .suits i:nth-child(odd){color:#dec180}
+.gz .sale .red,.gz .chip.red,.gz .primary .red{color:var(--red)}
+.gz .chip{display:inline-block;padding:1px 5px;border-radius:4px;background:var(--ivory);color:var(--ink);font-weight:bold;font-style:normal;margin:3px 0 0}
 .gz .top,.gz .self{left:50%;transform:translateX(-50%)}
 .gz .left,.gz .right{top:50%;transform:translateY(-50%)}
 .gz .player.left{left:2%}.gz .player.right{right:2%}.gz .player.top{top:0}.gz .player.self{bottom:0}
+.gz .arena{position:relative;grid-row:2;container-type:size}
+.gz .field .player:is(.self,.top){position:relative;left:auto;transform:none;justify-self:center;max-width:45%}
+.gz .field .player.self{grid-row:3}
+.gz .field .player.top{grid-row:1}
+.gz .turn-clock{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid #edcf8588;border-radius:20px;background:#062e2a;color:var(--gold);font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gz .field>.turn-clock{position:absolute;right:2%;top:0}
+.gz .turn-clock.urgent{background:#932533;border-color:#ffcab0;color:#fff4de;box-shadow:0 0 10px #ee643b66}
+.gz .clock-notice{position:sticky;top:0;background:#103e39;padding:4px 0 8px;color:#ffe2a7}
+.gz .autoplay{position:absolute;top:-6px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 4px;background:#813127;border-radius:4px;font-size:11px}
+@media(max-width:760px),(max-height:600px){.gz .turn-clock{font-size:12px;padding:3px 6px;gap:3px}.gz .turn-clock svg{width:13px}}
 .gz .trick,.gz .auction{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.gz .trick{width:calc(var(--played)*3.25);height:calc(var(--played)*2.95);display:grid;place-items:center}
+.gz .trick{--played:min(8.2vw,11.6vh,31cqh);width:calc(var(--played)*3.25);height:calc(var(--played)*2.95);display:grid;place-items:center}
 .gz .watermark{font-size:clamp(49px,9vw,120px);color:#e2d49b30;font-weight:bold}
 .gz .played{position:absolute;animation:lay .17s ease-out}
 .gz .played.left{left:0}.gz .played.right{right:0}.gz .played.top{top:0}.gz .played.self{bottom:0}
@@ -99,20 +124,21 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .controls button{min-width:112px}
 .gz .hand,.gz .hand>div{display:flex;justify-content:center;align-items:flex-start;gap:4px}
 .gz .hand{min-height:calc(var(--w)*1.42)}
-.gz .hand button{position:relative;border:0;background:none;min-height:0;padding:0;transition:transform .14s}
-.gz .hand .selected{transform:translateY(-12px);outline:3px solid var(--gold);outline-offset:1px;border-radius:7px}
-.gz .hand small{position:absolute;bottom:6%;left:5%;background:#a12c29;color:white;font:bold 13px/1.45 sans-serif;padding:0 4px;border-radius:4px}
-.gz .dim{filter:brightness(.65)}
+.gz .hand button{position:relative;-webkit-tap-highlight-color:transparent;border-radius:8%;border:0;background:none;min-height:0;padding:0;transition:transform .14s,box-shadow .14s}
+.gz .hand .selected{transform:translateY(-13px);outline:2px solid #acffe3;outline-offset:1px;box-shadow:0 0 15px #6eeed19e,0 8px 6px #021b1b7a;z-index:1}
+.gz .hand .dim .card{filter:brightness(.73)}
 .gz .card{display:block;width:var(--w);aspect-ratio: .71;position:relative;background:#fffcef;color:#15262a;font:bold calc(var(--w)*.26)/.96 Georgia,"Times New Roman",serif;border-radius:8%;box-shadow:0 3px 5px #001a1959,inset 0 0 0 1px #102f212b;user-select:none}
 .gz .played .card{--w:var(--played)}
 .gz .red{color:var(--red)}
-.gz .card b{position:absolute;top:4%;left:4%;min-width:21%;letter-spacing:-.05em}
-.gz .card b:last-child{inset:auto 4% 4% auto;transform:rotate(180deg)}
-.gz .card b span,.gz .face span{display:block}
-.gz .pips,.gz .face,.gz .court{position:absolute;inset:12% 24%;width:52%;height:76%;display:grid;place-content:center;align-items:center;line-height:1}
+.gz .card b{position:absolute;top:4%;left:2%;min-width:20%;letter-spacing:-.06em;font-size:.9em}
+.gz .card b:first-child:has(+ .pips>i:nth-child(10)),.gz .card .pips:has(i:nth-child(10))+b{font-size:.73em}
+.gz .card b:last-child{inset:auto 2% 4% auto;transform:rotate(180deg)}
+.gz .card b span{display:block}
+.gz .pips,.gz .court{position:absolute;inset:12% 24%;width:52%;height:76%;display:grid;place-content:center;align-items:center;line-height:1}
 .gz .pips{inset:13% 27%;width:46%;height:74%;grid-template:repeat(5,1fr)/repeat(3,1fr);font-size:.83em}
 .gz i{font-style:normal}
-.gz .face span{font-size:1.85em}
+.gz .court{inset:8% 24%;width:52%;height:84%}
+.gz .trick .watermark{font-size:calc(var(--played)*1.23)}
 .gz table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
 .gz td,.gz th{padding:9px 5px;border-bottom:1px solid #f0e1ba3d}
 .gz th{color:var(--gold)}
@@ -125,8 +151,22 @@ body:has(.gz){margin:0;background:#07332e}
 .gz .ledger div{color:#bcd4c6}
 .gz .chip{margin-right:3px}
 @keyframes lay{from{opacity:.3;scale:.85}}
-@media(hover:hover){.gz button:hover:not(:disabled),.gz a:hover{filter:brightness(1.12);color:#fff}.gz .primary:hover:not(:disabled){color:#30251b}.gz .hand .enabled:hover{transform:translateY(-9px)}}
+@media(hover:hover){.gz :is(header,.actions,.chairs,dialog) button:hover:not(:disabled),.gz a:hover{filter:brightness(1.08)}.gz .primary:hover:not(:disabled){color:#30251b}.gz .hand .enabled:not(.selected):hover{transform:translateY(-5px);box-shadow:0 0 0 1px #ffe8a2}}
+@media(min-width:761px) and (max-width:1050px) and (min-height:601px){
+ .gz .suits{display:none}
+ .gz .board{--w:6.7vw}
+ .gz .player{font-size:14px;max-width:25%;padding:6px}
+}
 @media(max-width:760px) and (orientation:portrait){
+ .gz .trick{--played:min(14.7vw,8.6dvh,31cqh)}
+ .gz .field .player:is(.self,.top){max-width:58%}
+ .gz .stamp{gap:0 6px}
+ .gz .stamp span{white-space:nowrap}
+ .gz .card b{font-size:.89em}
+ .gz .auction .clock{margin:3px auto}
+ .gz .auction p{margin:3px auto}
+ .gz .auction{line-height:1.3}
+
  .gz{padding:64px 5px max(16px,env(safe-area-inset-bottom));font-size:14px}
  .gz:after{inset:6px;border-radius:16px}
  .gz header{top:12px;left:3%;right:3%;font-size:14px}
@@ -141,19 +181,26 @@ body:has(.gz){margin:0;background:#07332e}
  .gz .stamp{font-size:12px;left:2%}
  .gz .suits{display:none}
  .gz .player .seal{width:30px;height:30px}
- .gz .player.left,.gz .player.right{grid-template-columns:minmax(0,1fr);width:23%}
+ .gz .player.left,.gz .player.right{grid-template-columns:minmax(0,1fr);width:23%;font-size:clamp(11px,3.4vw,13px)}
  .gz .player.left .seal,.gz .player.right .seal{margin-top:-20px;margin-bottom:3px}
  .gz .player{max-width:23%;min-width:0;padding:6px 3px;font-size:13px;border-radius:10px;line-height:1.35}
  .gz .player.top,.gz .player.self{max-width:58%;min-width:110px}
  .gz .player.left{left:1%}.gz .player.right{right:1%}
  .gz .player>span{font-size:11px;text-wrap:balance}
- .gz .sold em{padding:1px 3px}
+ .gz .player .score-total{font-size:13px}
+ .gz .player .score-round{font-size:10px}
+ .gz .player .sale{gap:2px;padding:1px 3px;font-size:clamp(10px,3vw,12px)}
+ .gz .controls{max-width:100%}
+ .gz .controls>span{max-width:58%}
+ .gz .controls .primary{white-space:nowrap;padding-inline:14px 20px}
+ .gz .player .sold{gap:2px}
+ .gz .hand .enabled:not(.selected):hover{transform:translateY(-2px)}
  .gz .hand{flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;min-height:calc(var(--w)*2.84 + 10px)}
  .gz .hand>div{gap:3px}
  .gz .hand .selected{transform:translateY(-6px);outline-width:2px}
  .gz .card{font-size:calc(var(--w)*.32)}
  .gz .pips{font-size:.68em}
- .gz .card b{left:3%}
+ .gz .card b{left:2%}
  .gz .card b span{font-size:.82em}
  .gz .card b:first-child:has(+ .pips>i:nth-child(10)),.gz .card .pips:has(i:nth-child(10))+b{font-size:.76em}
  .gz .auction{width:50%;font-size:13px}
@@ -176,13 +223,21 @@ body:has(.gz){margin:0;background:#07332e}
  .gz button,.gz input,.gz .actions button,.gz header a{min-height:32px;padding:5px 9px;font-size:14px}
  .gz .board{height:calc(100dvh - 49px);min-height:260px;gap:1px;--played:min(13dvh,8vw);--w:min(14dvh,6.5vw)}
  .gz .player{min-width:85px;line-height:1.2;padding:4px}
- .gz .player.top,.gz .player.self{left:28%;max-width:25%}
- .gz .player>span{font-size:10px}
+ .gz .field{display:block}
+ .gz .field .player:is(.self,.top){position:absolute;left:24%;max-width:25%;transform:translateX(-50%)}
+ .gz .arena{width:100%;height:100%}
+ .gz .trick{--played:min(13dvh,8vw)}
+ .gz .stamp{max-width:10%;gap:0}
+ .gz .stamp span{white-space:nowrap}
+ .gz .controls .primary{white-space:nowrap}
+ .gz .player>span,.gz .player .score-round,.gz .player .score-total{font-size:10px}
+ .gz .player .sale{font-size:10px;padding:1px 3px}
+ .gz .player .sold{gap:2px}
  .gz .stamp{font-size:11px}
  .gz .controls{min-height:36px;margin:0 0 5px}
  .gz .auction{width:39%;left:52%;font-size:12px}
  .gz .auction h2{font-size:16px}
- .gz .hand .selected{transform:translateY(-5px)}
+ .gz .hand .selected{transform:translateY(-7px)}
  .gz td,.gz th{padding:2px}
 }
 /* Hand-lettered titles, engraved controls, tabular game information. */

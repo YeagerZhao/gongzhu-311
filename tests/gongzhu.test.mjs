@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deal, move, advance, legal, view, score, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
+import {deal, move, advance, legal, view, score, liveScore, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
 
 test("score including zero hearts, stacked multipliers and sweep",()=>{
   const all=ranks.map(r=>"♥"+r);
@@ -16,6 +16,47 @@ test("score including zero hearts, stacked multipliers and sweep",()=>{
     assert.equal(score(["♣10","♥2"],{"♣10":{factor}}).points,0);
   }
 });
+test("fourth play updates the live total immediately and settlement applies the round once",()=>{
+  const g=deal();
+  Object.assign(g,{phase:"出牌",count:11,turn:0,totals:[-200,0,0,0]});
+  g.hands=[["♠A","♦A"],["♠5","♦9"],["♣10","♥2"],["♠6","♦3"]];
+  for(const i of seats) move(g,i,{action:"play",card:g.hands[i][0]});
+  assert.deepEqual(liveScore(g,0),{round:50,total:-150,tag:"空变"});
+  assert.equal(g.totals[0],-200);
+  advance(g,g.deadline);
+  for(const i of seats) move(g,i,{action:"play",card:g.hands[i][0]});
+  assert.deepEqual(liveScore(g,0),{round:0,total:-200,tag:""});
+  advance(g,g.deadline);
+  assert.equal(liveScore(g,0).total,-200);
+});
+
+test("live scores include sale values and transformer, then reverse all hearts at full red",()=>{
+  const g=deal();
+  g.sales={"♥A":{factor:2},"♣10":{factor:4},"♦J":{factor:4}};
+  g.totals[1]=120;
+  g.pile[1]=["♦J","♣10",...ranks.slice(1).map(r=>"♥"+r)];
+  assert.equal(liveScore(g,1).total,120);
+  g.pile[1].push("♥2");
+  assert.deepEqual(liveScore(g,1),{round:6400,total:6520,tag:"全红"});
+});
+
+test("120s timeout plays one legal card using the bot strategy and resets for the next turn",()=>{
+  const g=deal();
+  g.phase="卖";g.turn=0;
+  for(const i of seats) move(g,i,{action:"ready"},100);
+  assert.equal(g.deadline,120100);
+  const expected=botCard(g);
+  advance(g,120099);assert.equal(g.trick.length,0);
+  advance(g,120100);
+  assert.deepEqual(g.trick,[{seat:0,card:expected,auto:true}]);
+  assert.equal(g.deadline,240100);
+  assert.equal(move(g,0,{action:"play",card:g.hands[0][0]},120101),false);
+  for(const i of [1,2,3]) assert.ok(move(g,i,{action:"play",card:botCard(g)},120110+i));
+  const next=g.deadline;
+  advance(g,next);assert.equal(g.deadline,next+120000);
+  assert.equal(g.trick.length,0);
+});
+
 test("protect first lead but allow lone suit and unrelated discard",()=>{
   const g=deal();
   Object.assign(g,{turn:0,phase:"出牌",sales:{"♠Q":{owner:0,factor:2,type:"卖"}}});
@@ -68,7 +109,7 @@ test("all 52 cards played, 16 scoring cards, new leader gets pig",()=>{
   for(let n=0;n<4;n++){
     if(g.phase==="出牌") break;
     for(const i of seats) botSale(g,i);
-    advance(g,g.deadline);
+    if(g.phase!=="出牌") advance(g,g.deadline);
   }
   const seen=new Set();
   for(let n=0;n<52;n++){
@@ -80,6 +121,7 @@ test("all 52 cards played, 16 scoring cards, new leader gets pig",()=>{
   assert.equal(seen.size,52);
   assert.equal(g.pile.flat().length,16);
   assert.equal(g.phase,"结算");
+  for(const i of seats) assert.equal(liveScore(g,i).total,g.totals[i]);
   const next=deal(g);
   assert.deepEqual(next.totals,g.totals);
   assert.ok(g.pile[next.turn].includes("♠Q"));

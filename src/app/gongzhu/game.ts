@@ -1,14 +1,14 @@
 export const suits = ["♠", "♥", "♣", "♦"];
 export const ranks = ["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
 export const special = ["♠Q", "♦J", "♣10", "♥A"];
-export const labels = ["猪", "羊", "变压器", "红桃"];
 export const seats = [0,1,2,3];
 export const rank = (c:string) => ranks.indexOf(c.slice(1)) + 2;
 export const sortHand = (hand:string[]) => [...hand].sort((a,b) =>
   (suits.indexOf(a[0])-suits.indexOf(b[0]))*20 + rank(b)-rank(a));
-type Sale = { owner:number; type:"天"|"地"|"卖"|"强"; factor:number };
+export type Sale = { owner:number; type:"天"|"地"|"卖"|"强"; factor:number };
 type Sales = Record<string,Sale>;
-type Play = {seat:number; card:string};
+export const turnSeconds=120;
+type Play = {seat:number; card:string; auto?:boolean};
 export type Phase = "天"|"发牌"|"地"|"卖"|"出牌"|"收牌"|"结算";
 export type Move = {action:"sell"|"play"|"ready"; card?:string};
 export type Game = {
@@ -30,6 +30,13 @@ export function score(cards:string[], sales:Sales) {
   const sweep = full && !!pig && !!sheep && multiplier>1;
   const points = empty ? 25*multiplier : (red+pig+sheep)*multiplier;
   return {red,pig,sheep,multiplier,points:points||0,tag:sweep?"大齐":full?"全红":empty?"空变":""};
+}
+// Totals include this round only after settlement. Recompute the whole pile
+// because a transformer, a sweep or a zero-point heart can revalue earlier cards.
+export function liveScore(g:Game,i:number) {
+  const round=g.results[i]??score(g.pile[i],g.sales);
+  const total=g.totals[i]+(g.phase==="结算"?0:round.points);
+  return {round:round.points,total,tag:round.tag};
 }
 export function deal(previous?:Game, now=Date.now()):Game {
   const deck = suits.flatMap(s=>ranks.map(r=>s+r));
@@ -73,7 +80,7 @@ function closeSale(g:Game,now:number) {
   g.ready=seats.map(()=>false);
   g.pending=seats.map(()=>[]);
   g.phase=type==="天"?"发牌":type==="地" && Object.keys(g.sales).length<4?"卖":"出牌";
-  g.deadline=now+(g.phase==="发牌"?1800:g.phase==="卖"?15000:0);
+  g.deadline=now+(g.phase==="发牌"?1800:g.phase==="卖"?15000:turnSeconds*1000);
 }
 export function move(g:Game,i:number,m:Move,now=Date.now()) {
   const c=m?.card;
@@ -81,8 +88,10 @@ export function move(g:Game,i:number,m:Move,now=Date.now()) {
     g.hands[i].splice(g.hands[i].indexOf(c),1);
     g.trick.push({seat:i,card:c});
     g.turn=(i+1)%4;
+    g.deadline=now+turnSeconds*1000;
     if(g.trick.length===4) {
       g.turn=winner(g.trick).seat;
+      g.pile[g.turn].push(...g.trick.map(p=>p.card).filter(c=>special.includes(c)||c[0]==="♥"));
       g.phase="收牌";
       g.deadline=now+1400;
     }
@@ -104,17 +113,20 @@ export function move(g:Game,i:number,m:Move,now=Date.now()) {
 }
 export function advance(g:Game,now=Date.now()) {
   if(now<g.deadline) return;
-  if(g.phase==="发牌") {
+  if(g.phase==="出牌") {
+    move(g,g.turn,{action:"play",card:botCard(g)},now);
+    g.trick[g.trick.length-1].auto=true;
+  } else if(g.phase==="发牌") {
     g.phase="地";
     g.deadline=now+5000;
   } else if(g.phase==="收牌") {
     const suit=g.trick[0].card[0];
     if(!g.led.includes(suit)) g.led.push(suit);
-    g.pile[g.turn].push(...g.trick.map(p=>p.card).filter(c=>special.includes(c)||c[0]==="♥"));
     g.last=g.trick;
     g.trick=[];
     g.count++;
     g.phase="出牌";
+    g.deadline=now+turnSeconds*1000;
     if(g.count===13) {
       g.phase="结算";
       g.results=g.pile.map(cards=>score(cards,g.sales));

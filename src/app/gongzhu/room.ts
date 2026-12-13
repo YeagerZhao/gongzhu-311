@@ -60,10 +60,11 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
     if(["天","地","卖"].includes(g.phase)) {
       for(const i of seats) if(bots[i]&&!g.ready[i]) botSale(g,i);
     }
+    // Stamp each turn so a late packet cannot play into the next trick.
+    if(g.phase==="出牌") revision++;
     publish();
     if(g.phase==="结算") return;
-    if(g.phase==="出牌") {
-      if(!bots[g.turn]) return;
+    if(g.phase==="出牌"&&bots[g.turn]) {
       timer=setTimeout(()=>{
         move(g,g.turn,{action:"play",card:botCard(g)});
         schedule();
@@ -79,7 +80,14 @@ export function room(name:string, avatar:number, invite:string, online:boolean, 
       if(i && m.action==="ready"){prepared[i]=!prepared[i];publish();}
       return;
     }
-    if(!move(game,i,m))return;
+    // The host resolves a deadline before accepting a delayed human click.
+    const now=Date.now();
+    if(game.phase==="出牌"&&now>=game.deadline){
+      advance(game,now);
+      schedule();
+      return;
+    }
+    if(!move(game,i,m,now))return;
     if(m.action==="sell" || (m.action==="ready"&&game.phase==="卖")) publish(i);
     else schedule();
   }
