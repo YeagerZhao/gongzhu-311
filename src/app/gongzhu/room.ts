@@ -93,7 +93,7 @@ export function room(name:string, invite:string, online:boolean, update:(s:Snaps
   }
   function renew(){
     code=crypto.randomUUID();
-    expires=Date.now()+3*60*60*1000;
+    expires=Date.now()+5*60*60*1000;
     link=location.origin+location.pathname+"#"+peer!.id+"."+code;
   }
   function refuse(conn:DataConnection,error:string){
