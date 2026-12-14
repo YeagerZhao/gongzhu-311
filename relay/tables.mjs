@@ -7,7 +7,7 @@ export const rooms=new Map(), tickets=new Map();
 
 export function send(ws,data){
   if(ws?.readyState===1){
-    if(ws.bufferedAmount>131072)ws.terminate();
+    if(ws.bufferedAmount>524288)ws.terminate();
     else ws.send(JSON.stringify(data));
   }
 }
@@ -21,6 +21,9 @@ export class Table {
     this.rev=0;
     this.game=null;
     this.queue=[];
+    this.lines=[];
+    this.match=0;
+    this.lineId=0;
     this.expires=Date.now()+TTL;
     this.timeout=setTimeout(()=>{
       if(!this.game)this.close(4011);
@@ -53,6 +56,8 @@ export class Table {
   seat(p,i){
     this.queue=this.queue.filter(q=>q!==p);
     p.i=i;
+    p.sync=true;
+    p.since=this.lineId;
     p.ready=false;
     this.players[i]=p;
     tickets.set(p.token,p);
@@ -99,6 +104,7 @@ export class Table {
     clearTimeout(p.expiry);
     p.ws=ws;
     ws.player=p;
+    p.sync=true;
     p.offline=0;
     p.proxy=false;
     const g=this.game;
@@ -209,6 +215,45 @@ export class Table {
   vacant(i){
     return !!this.game&&seats.includes(i)&&!this.players[i]&&!this.queue.some(q=>q.approved===i);
   }
+  // History is scoped to a match. A substitute only sees messages since admission.
+  social(p,m){
+    if(!this.game||m.match!==this.match||this.players[p.i]!==p||!p.ws)return;
+    const now=Date.now();
+    const tell=data=>send(p.ws,{type:"social",...data});
+    const broadcast=data=>{
+      for(const x of this.players)if(x?.ws)send(x.ws,{type:"social",...data});
+    };
+    if(m.type==="chat"){
+      if(typeof m.text!=="string")return;
+      const text=m.text.trim().replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ");
+      if(!text.trim()||Array.from(text).length>300)return;
+      if(p.muted>now)return tell({mute:p.muted-now});
+      p.recent=(p.recent??[]).filter(x=>now-x.at<10000);
+      if(p.recent.filter(x=>now-x.at<5000).length>=8||p.recent.filter(x=>x.text===text).length>=4){
+        p.muted=now+60000;
+        return tell({mute:60000});
+      }
+      p.recent.push({text,at:now});
+      const line={id:++this.lineId,round:this.game.round,from:p.i,name:p.name,avatar:p.avatar,text};
+      this.lines.push(line);
+      if(this.lines.length>300)this.lines.shift();
+      return broadcast({line});
+    }
+    const {to,item}=m;
+    if(!seats.includes(to)||!Number.isInteger(item)||item<0||item>=(to===p.i?8:4)||this.game.phase==="结算")return;
+    p.fx=(p.fx??[]).filter(t=>now-t<5000);
+    if(p.fx.length===8)return tell({wait:p.fx[0]+5000-now});
+    p.fx.push(now);
+    broadcast({effect:{from:p.i,to,item}});
+    if(p.fx.length===8)tell({wait:p.fx[0]+5000-now});
+  }
+  socialInfo(p){
+    if(!p.sync||(!this.game&&!p.result))return;
+    p.sync=false;
+    const now=Date.now();
+    return {lines:this.lines.filter(line=>line.id>p.since),mute:Math.max(0,(p.muted??0)-now),
+      wait:p.fx?.length===8?Math.max(0,p.fx[0]+5000-now):0};
+  }
   publish(only){
     const now=Date.now(),g=this.game;
     const base={host:this.host,revision:this.rev,acting:!!this.original,
@@ -220,7 +265,7 @@ export class Table {
     for(const p of this.players){
       if(!p?.ws||(only!==undefined&&p.i!==only))continue;
       send(p.ws,{type:"state",state:{...base,me:p.i,token:p.token,
-        offered:p.offer,requests:this.players.filter(x=>x?.offer===p.order).map(x=>x.i),
+        match:this.match,social:this.socialInfo(p),offered:p.offer,requests:this.players.filter(x=>x?.offer===p.order).map(x=>x.i),
         game:g?view(g,p.i):null,...p.result}});
     }
     if(only===undefined)for(const q of this.queue){
@@ -283,6 +328,7 @@ export class Table {
       }
       return;
     }
+    if(m.type==="chat"||m.type==="effect")return this.social(p,m);
     if(m.type==="profile"){
       const name=typeof m.name==="string"?m.name.trim():"";
       if(!name||name.length>8||!Number.isInteger(m.avatar)||m.avatar<0||m.avatar>=8)return;
@@ -321,7 +367,10 @@ export class Table {
       if(m.revision!==this.rev)return;
       if(owner&&m.type==="start"){
         if(this.players.some(x=>x&&!(this.original&&!x.ws)&&(!x.ws||!x.ready||x.result)))return;
+        this.match++;
+        this.lines=[];
         for(const x of this.players)if(x){
+          x.sync=true;
           delete x.offer;
           x.ready=x.i===this.host;
           if(!x.ws){x.proxy=true;delete x.result}

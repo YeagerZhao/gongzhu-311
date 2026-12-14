@@ -16,7 +16,7 @@ server.maxConnections=64;
 server.headersTimeout=6000;
 server.setTimeout(10000);
 const attempts=new Map();
-const wss=new WebSocketServer({server,path:"/gongzhu",maxPayload:1024,perMessageDeflate:false,
+const wss=new WebSocketServer({server,path:"/gongzhu",maxPayload:2048,perMessageDeflate:false,
   verifyClient:({origin})=>origins.includes(origin)});
 wss.on("connection",(ws,request)=>{
   const ip=request.socket.remoteAddress,now=Date.now();
@@ -24,21 +24,26 @@ wss.on("connection",(ws,request)=>{
   const rate=attempts.get(ip)??{start:now,count:0};
   if(++rate.count>30||(!attempts.has(ip)&&attempts.size>=1024))return ws.close(4008);
   attempts.set(ip,rate);
-  let start=now,count=0;
+  let start=now,count=0,social=0;
   ws.until=now+6000;
   ws.on("error",()=>ws.terminate());
   ws.on("close",()=>{if(ws.player)ws.player.table.leave(ws.player)});
   ws.on("message",(data,binary)=>{
     if(ws.readyState!==1)return;
     const t=Date.now();
-    if(t-start>=1000){start=t;count=0}
-    if(binary||++count>12)return ws.close(4008);
+    if(t-start>=1000){start=t;count=social=0}
+    if(binary||count+social>=36)return ws.close(4008);
     ws.until=t+18000;
     const text=data.toString();
-    if(text==="pulse"&&ws.player)return;
+    if(text==="pulse"&&ws.player){if(++count>12)ws.close(4008);return}
     let m;
     try{m=JSON.parse(text)}catch{return ws.close(4008)}
     if(!m||typeof m!=="object"||Array.isArray(m))return ws.close(4008);
+    // 300 Unicode characters can occupy 1200 bytes. Keep gameplay limits separate.
+    if(data.length>1024&&m.type!=="chat")return ws.close(4008);
+    if(ws.player&&(m.type==="chat"||m.type==="effect")){
+      if(++social>24)return ws.close(4008);
+    }else if(++count>12)return ws.close(4008);
     if(!ws.player)enter(ws,m);
     else ws.player.table.action(ws.player,m);
   });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Table, enter, rooms, tickets, RESERVE } from "../relay/tables.mjs";
 
 function socket(){
-  return {readyState:1,send(text){ this.last=JSON.parse(text).state },close(code){this.code=code;this.readyState=3}};
+  return {readyState:1,send(text){ this.packet=JSON.parse(text);if(this.packet.state)this.last=this.packet.state },close(code){this.code=code;this.readyState=3}};
 }
 function start(t){
   t.mock.timers.enable({apis:["Date","setTimeout"],now:1800000000000});
@@ -25,6 +25,76 @@ function lobby(t){
   table.add(guest,{name:"guest"});
   return {host,guest,table};
 }
+test("chat scope, rolling mute, reconnect, admission and match reset",t=>{
+  const {table,host,friend,third}=start(t);
+  const post=(ws,text)=>table.action(ws.player,{type:"chat",text,match:table.match,from:3});
+  const sub=socket();
+  table.add(sub,{name:"sub"});
+  const rev=table.rev,deadline=table.game.deadline;
+  post(host,"🐷".repeat(301));
+  assert.equal(table.lines.length,0);
+  post(host,"🐷".repeat(300));
+  assert.equal(friend.packet.line.from,0);
+  assert.equal(sub.packet.type,"state");
+  post(sub,"can't join");
+  assert.equal(table.lines.length,1);
+  for(let i=0;i<5;i++)post(friend,"hi");
+  assert.equal(friend.packet.mute,60000);
+  const back=socket(),token=friend.last.token;
+  table.leave(friend.player);
+  enter(back,{type:"resume",version:2,token});
+  assert.equal(back.last.social.lines.length,5);
+  assert.equal(back.last.social.mute,60000);
+  assert.equal(table.game.deadline,deadline);
+  assert.equal(table.rev,rev+2);
+  for(let i=0;i<9;i++)post(third,String(i));
+  assert.equal(third.packet.mute,60000);
+  table.action(sub.player,{type:"apply",seat:3});
+  table.action(host.player,{type:"review",seat:3,id:sub.player.order,allow:true});
+  Object.assign(table.game,{phase:"结算",deadline:Date.now()+5000});
+  table.schedule();
+  t.mock.timers.tick(5001);
+  assert.deepEqual(sub.last.social.lines,[]);
+  assert.equal(table.lines.length,13);
+  post(host,"next");
+  assert.equal(sub.packet.line.round,2);
+  t.mock.timers.tick(55000);
+  post(back,"back");
+  assert.equal(sub.packet.line.text,"back");
+  table.game.over=true;
+  table.schedule();
+  for(const ws of [host,back,third,sub]){
+    table.action(ws.player,{type:"returnLobby"});
+    if(ws!==host)table.action(ws.player,{action:"ready",revision:table.rev});
+  }
+  table.action(host.player,{type:"start",revision:table.rev});
+  assert.deepEqual(host.last.social.lines,[]);
+  assert.equal(table.match,2);
+});
+test("8 effects per sender in rolling five seconds with simultaneous hits on one seat",t=>{
+  const {table,host,friend,third}=start(t);
+  const events=[];
+  host.send=raw=>{const {effect}=JSON.parse(raw);if(effect)events.push(effect)};
+  const send=(ws,to,item)=>table.action(ws.player,{type:"effect",match:table.match,item,to});
+  send(friend,0,4);
+  send(host,4,0);
+  assert.equal(events.length,0);
+  for(let i=0;i<8;i++){
+    send(friend,0,i%4);
+    if(i===7)assert.equal(friend.packet.wait,5000);
+    send(third,0,i%4);
+    send(host,i<3?0:3,0);
+  }
+  assert.equal(events.length,24);
+  t.mock.timers.tick(4999);
+  send(friend,1,7);
+  assert.equal(friend.packet.wait,1);
+  assert.equal(events.length,24);
+  t.mock.timers.tick(1);
+  send(friend,1,7);
+  assert.equal(events.length,25);
+});
+
 test("lobby resume keeps the invitation, own profile and ready state",t=>{
   const {table,host,guest}=lobby(t);
   const {code,token}=host.last;

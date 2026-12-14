@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { legal, liveScore, score, wonMatch, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
 import { icons, room, savedSeats, type SavedSeat, type Snapshot } from "./room";
+import { Social } from "./Social";
 import { Court } from "./Court";
 
 const points=(n:number)=>n>0?"+"+n:String(n);
@@ -252,6 +253,7 @@ function Rules(){
     <h3>单人练习和好友开房</h3>
     <p>单人练习时，电脑随机卖牌。没牌可卖会自动跳过你的操作，联机时等全桌统一公布。</p>
     <p>开房后 5 小时内可邀请好友。到期时打完当前一局，连续 10 分钟无人在线则提前散桌。更换邀请链接不延长时间。</p>
+    <p>对局中点自己的头像发表情或改资料，点其他头像送花、干杯、敲木槌或扔鸡蛋。每人 5 秒内可互动 8 次。左下角聊天保留本场最近 300 条消息，新入座者从入座时开始看。</p>
     <p>等待室点空位即可移动，点其他在线玩家可以邀请换座。双方同意后互换位置，房主和准备状态不变。点自己的头像可以修改昵称和头像。好友全部准备后，房主开局，空位由电脑补齐。局间 {intermissionSeconds} 秒后自动发牌，整场结束后返回等待室重新准备。</p>
     <p>开局后最多两人候补。申请接手电脑并经房主同意后，从下一局开始，继承该座位的累计分。电脑代打的座位仍为原玩家保留。</p>
     <p>开局后主动离桌，电脑立即代打。判定掉线 30 秒后由电脑代打。10 分钟内用原浏览器点「返回牌桌」即可接手。</p>
@@ -444,7 +446,7 @@ function PresenceNotice({s}:{s:Snapshot}){
   const message=s.names.map((name,i)=>s.presence?.[i]==="away"?name+" 已离线":s.presence?.[i]==="bot"?name+" · 电脑代打":"").filter(Boolean).join("，");
   return message?<div className="presence-notice" role="status" key={message}>{message}</div>:null;
 }
-function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;session:ReturnType<typeof room>;ledger:()=>void;leave:()=>void}) {
+function TableGame({s,session,ledger,leave,react}:{react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;ledger:()=>void;leave:()=>void}) {
   const {names,me,bots}=s;
   const g=s.game!;
   const [choice,select]=useState({trick:-1,card:""});
@@ -520,7 +522,7 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
         return <div className={"player "+pos+(i===g.turn?" active":"")} key={i}>
           <button className="seat-ledger" onClick={ledger} aria-label={"查看"+names[i]+"的得分与出牌记录"}/>
           <span className="sold">{!!sold.length&&<span aria-label="卖牌">卖</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} played={played.has(c)}/>)}</span>
-          {i===me&&s.presence?<EditAvatar avatar={s.avatars[i]} edit={edit}/>:<Seal seat={s.avatars[i]}/>}
+          {s.presence&&s.match?<button className="social-face" data-seat={i} aria-label={i===me?"发表情或修改资料":"和"+names[i]+"互动"} onClick={()=>react(i)}><Seal seat={s.avatars[i]}/></button>:<Seal seat={s.avatars[i]}/>}
           <div className="seat-name"><b>{names[i]}</b>{status==="away"||status==="bot"?<small className="away">{status==="away"?"离线":"电脑代打"}</small>:(i===me||bots[i])&&<small>{i===me?"我":"电脑"}</small>}</div>
           <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
           <span className="score-round">本局 {points(round)}</span>
@@ -601,6 +603,7 @@ export default function Table() {
     return ()=>{clearTimeout(timer);clearTimeout(warning)};
   },[expires]);
   const [remove,choose]=useState({seat:0,name:"",id:-1});
+  const [target,react]=useState<number|null>(null);
   const [panel,show]=useState("");
   const [summary,setSummary]=useState(false);
   function records(expanded:boolean){setSummary(expanded);open("history");}
@@ -626,6 +629,7 @@ export default function Table() {
   },[acceptInvite]);
   function launch(online:boolean,seat?:SavedSeat){
     session.current?.stop();
+    react(null);
     set(null);wait(true);
     const code=seat?.invite??invite;
     setInvite(code);
@@ -714,7 +718,8 @@ export default function Table() {
       <p className="waiting-help">点空位移动，点其他玩家换座，点自己改资料<br/>连续 10 分钟无人在线将散桌</p>
       {admin&&<div className="manage-room"><button onClick={()=>open("renew")}>更换邀请链接</button><button onClick={()=>open("dissolve")}>解散房间</button></div>}
     </section>}
-    {game&&session.current&&<TableGame s={snap} edit={edit} session={session.current} ledger={()=>records(true)} leave={()=>open("exit")}/>}
+    {game&&session.current&&<TableGame s={snap} react={react} session={session.current} ledger={()=>records(true)} leave={()=>open("exit")}/>}
+    {game&&snap.match&&session.current?.feed?<Social key={snap.match} feed={session.current.feed} s={snap} target={target} react={react} edit={edit} Seal={Seal}/>:null}
     <dialog className={panel==="profile"?"profile":panel==="history"?"history-drawer":panel==="rules"?"rulebook":["transfer","renew","dissolve","kick","exit"].includes(panel)?"confirmation":undefined}
       aria-label={panel==="history"?"本局出牌记录":panel==="profile"?"昵称和头像":undefined} ref={dialog} onClose={()=>show("")}
       onClick={e=>{if(panel==="history"&&e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)dialog.current?.close();}}>
