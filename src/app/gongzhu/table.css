@@ -550,3 +550,20 @@
  .gz .profile .avatars .seal{width:clamp(24px,6vw,36px)}
  .gz .profile .actions{margin-top:9px}
 }
+.gz .manage-room{display:flex;justify-content:center;gap:16px}
+.gz .manage-room button{font-size:13px;color:var(--gold);min-height:36px}
+.gz .room-panel{margin:auto;width:100%}
+.gz .room-line{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #cbb27966}
+.gz .room-line span{flex:1;text-align:left;overflow-wrap:anywhere}
+.gz .room-line button{min-height:40px;padding:5px 9px;border-radius:8px;color:var(--gold);border:1px solid #cbb279}
+.gz .chairs button+button{margin:5px 0 0 3px}
+@media(max-width:460px){
+ .gz header nav button{font-size:13px;padding:4px}
+ .gz header nav{gap:0}
+}
+.gz .chairs>span{position:relative}
+.gz .chairs button.seat-choice{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;box-shadow:none;margin:0;padding:0;border-radius:10px}
+.gz .chairs button.seat-choice:before{content:none}
+.gz .chairs button.seat-choice:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--gold);background:#ffc6570a}
+.gz .chairs .seat-choice~button{position:relative;z-index:1}
+.gz .chairs .seat-choice~.seal,.gz .chairs .seat-choice~small,.gz .chairs .seat-choice~.empty-seat{pointer-events:none}

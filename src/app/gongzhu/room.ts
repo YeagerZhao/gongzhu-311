@@ -7,7 +7,7 @@ export function savedSeats(invite:string){
   try{
     for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){
       const seat=JSON.parse(localStorage.getItem(key)??"null") as SavedSeat|null;
-      if(!seat?.token||key!==prefix+seat.token||Date.now()-seat.saved>320000){
+      if(!seat?.token||key!==prefix+seat.token||Date.now()-seat.saved>630000){
         localStorage.removeItem(key);
       }else if(!invite||invite===seat.invite)list.push(seat);
     }
@@ -16,14 +16,14 @@ export function savedSeats(invite:string){
 }
 export type Snapshot = {
   me:number; host:number; names:string[]; avatars:number[]; bots:boolean[]; game:Game|null; link:string; expires:number;
-  prepared:boolean[]; error?:string; rematchBlocked?:string; presence?:("online"|"away"|"bot")[];
+  prepared:boolean[]; error?:string; acting?:boolean; expired?:boolean; members?:(number|null)[]; offered?:number; requests?:number[]; waiting?:number;
+  queue?:{id:number;name:string;request?:number;approved?:number}[]; available?:number[]; totals?:number[];
+  presence?:("online"|"away"|"bot")[];
 };
 export const icons=["皇冠猪","小羊","闪电","红心","魔方","小猫","桃子","锅铲子"];
 const animals=["小猪","小羊","小鹿","小熊"];
 
-export function hasOnlineFriend(s:Snapshot){
-  return s.names.some((n,i)=>n&&i!==s.me&&s.presence?.[i]==="online");
-}
+
 type Update=(s:Snapshot)=>void;
 function practice(name:string,avatar:number,update:Update){
   let g=deal(),stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
@@ -43,7 +43,7 @@ function practice(name:string,avatar:number,update:Update){
   }
   function stop(){stopped=true;clearTimeout(timer)}
   schedule();
-  return {stop,quit:stop,refresh(){},kick(){},profile(){},start(){if(g.over){g=deal();schedule()}},send(m:Move){
+  return {stop,quit:stop,manage(){},profile(){},start(){if(g.over){g=deal();schedule()}},send(m:Move){
     if(stopped||g.over)return;
     if(g.phase==="出牌"&&Date.now()>=g.deadline){advance(g);schedule();return}
     if(move(g,0,m))schedule();
@@ -77,9 +77,7 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
   function quit(){
     if(!stopped){
       post({type:"quit"});
-      if(!last?.game){
-        if(!last||last.me!==last.host||hasOnlineFriend(last))forget();
-      }else if(last.game.over)forget();
+      if(!last?.game||last.game.over)forget();
       stop();
     }
   }
@@ -123,19 +121,20 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
     };
     ws.onclose=e=>{
       if(stopped)return;
-      if([4001,4003,4006].includes(e.code))forget();
-      if(last?.game?.over&&e.code===4006){
+      if([4001,4003,4006,4011].includes(e.code))forget();
+      if(last?.game?.over&&[4006,4011].includes(e.code)){
         stop();
-        update({...last,rematchBlocked:"房主已退出。"});
+        update({...last,expired:true});
         return;
       }
       const errors:Record<number,string>={
         4001:saved?"座位已失效。":"邀请已失效，请联系房主。",
-        4002:"这桌已经坐满了。",
+        4002:"座位和候补都已满。",
         4003:"房主已将你移出牌桌。",
         4004:"已开局，只有原玩家能返回。",
         4005:"当前 5 桌已满，请稍后再开房。",
-        4006:"房主已离开，房间已关闭。",
+        4006:"房间已解散。",
+        4011:"房间已到期，请重新开房。",
         4008:"操作过于频繁，请稍后再试。",
         4009:"已在其他页面返回牌桌。",
         4010:"请刷新页面后重试。"
@@ -144,7 +143,7 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
     };
   }
   try{connect()}catch{fail("无法启动联机，请检查网络。")}
-  return {stop,quit,start(){post({type:"start"})},kick(i:number,expected:string){post({type:"kick",seat:i,name:expected})},
+  return {stop,quit,start(){post({type:"start"})},manage(type:"changeSeat"|"swapReply"|"apply"|"review"|"renew"|"dissolve"|"transfer"|"kick"|"returnLobby",data?:{seat?:number;name?:string;id?:number;allow?:boolean}){post({type,...data})},
     profile(name:string,avatar:number){post({type:"profile",name,avatar})},
-    refresh(){post({type:"renew"})},send(m:Move){post(m)}};
+    send(m:Move){post(m)}};
 }
