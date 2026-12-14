@@ -19,10 +19,10 @@ const paths=[
 function Sigil({id}:{id:number}){
   return <svg className={"sigil sigil-"+id} viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={paths[id]}/></svg>
 }
-export function Modes({advanced,change,edit}:{advanced:boolean;change?:(v:boolean)=>void;edit:()=>void}){
+export function Modes({advanced,change,edit,pending=false}:{advanced:boolean;pending?:boolean;change?:(v:boolean)=>void;edit:()=>void}){
   return <div className="modes">
-    {change?<div role="group" aria-label="游戏模式">{[false,true].map(v=><button key={String(v)} aria-pressed={advanced===v} onClick={()=>change(v)}>{v?"进阶模式":"普通模式"}</button>)}</div>:<b>{advanced?"进阶模式":"普通模式"}</b>}
-    {advanced&&<button className="load-runes" onClick={edit}><Sigil id={2}/>配符文</button>}
+    {change?<div role="group" aria-label="游戏模式" aria-busy={pending}>{[false,true].map(v=><button key={String(v)} disabled={pending} aria-pressed={advanced===v} onClick={()=>change(v)}>{v?"进阶模式":"普通模式"}</button>)}</div>:<b>{advanced?"进阶模式":"普通模式"}</b>}
+    {advanced&&<button className="load-runes" disabled={pending} onClick={edit}><Sigil id={2}/>配符文</button>}
   </div>
 }
 export function LoadoutEditor({initial,save}:{initial:Loadout;save:(kit:Loadout)=>void}){
@@ -56,13 +56,18 @@ export function SkillStep({g,me,send,names}:{g:Game;me:number;names:string[];sen
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),200);return ()=>clearInterval(t)},[]);
   const left=Math.max(0,Math.ceil((g.deadline-now)/1000));
   const first=g.phase==="强制卖",save=g.phase==="续局",done=g.ready[me];
-  const submit=(list:string[])=>send({action:"skill",step:g.phase,picks:list});
+  const [sent,markSent]=useState<Game|null>(null);
+  const submit=(list:string[])=>{
+    if(sent===g)return;
+    markSent(g);
+    send({action:"skill",step:g.phase,picks:list});
+  };
   const one=kit.items.findIndex((_,j)=>targets(g,me,j).length);
   return <div className="skill-step">
     <h2>{save?"苟一把":first?"技能阶段 · 强制卖":"技能阶段 · 缩回与翻倍"} <small>{left} 秒</small></h2>
     <div className="skill-status">{save?"累计 "+g.totals[me]+" 分 · 所有出局者同意才续一局":first?"一枚符文卖出所有未卖的特殊牌":g.magic!.events.includes("强制卖")?"强制卖已生效，可缩回自己的牌":"每枚选一个目标，再点可取消"}</div>
     {!save&&<div className="revealed">{Object.entries(g.sales).map(([c,v])=><span key={c} className={/[♥♦]/.test(c)?"warm-suit":""}>{c} · {v.owner===me?"你":names[v.owner]} ×{v.factor}</span>)}</div>}
-    {done?<p>等待其他玩家选择</p>:<>
+    {done||sent===g?<p>{done?"等待其他玩家选择":"正在提交…"}</p>:<>
       {first||save?<Sigil id={save?4:0}/>:kit.items.map((id,j)=>{
         const options=targets(g,me,j);
         if(!options.length)return null;

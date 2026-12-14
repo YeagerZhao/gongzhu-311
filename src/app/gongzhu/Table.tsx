@@ -585,6 +585,7 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
 
 export default function Table() {
   const [advanced,mode]=useState(false);
+  const [switching,switchMode]=useState<boolean|null>(null);
   const [kit,equip]=useState<Loadout>(starter);
   const [snap,set]=useState<Snapshot|null>(null);
   const [busy,wait]=useState(false);
@@ -691,6 +692,9 @@ export default function Table() {
   },[panel,running,game?.over]);
   const home=!snap&&!busy;
   const owner=!!snap&&snap.me>=0&&snap.me===snap.host;
+  useEffect(()=>{
+    if(!owner||snap?.error||snap?.advanced===switching||game)switchMode(null);
+  },[owner,snap?.error,snap?.advanced,switching,game]);
   const admin=owner&&!snap?.acting;
   const queue=snap?.queue??[];
   const candidate=queue.find(q=>q.id===snap?.waiting);
@@ -731,7 +735,10 @@ export default function Table() {
     </section>}
     {snap&&!snap.error&&!candidate&&!game&&<section className="waiting">
       <h1>好友牌桌</h1>
-      <Modes advanced={!!snap.advanced} change={owner?v=>session.current?.manage("mode",{advanced:v}):undefined} edit={()=>open("kit")}/>
+      <Modes advanced={!!snap.advanced} pending={switching!==null} change={owner?v=>{
+        if(v===snap.advanced||switching!==null)return;
+        switchMode(v);session.current?.manage("mode",{advanced:v});
+      }:undefined} edit={()=>open("kit")}/>
       <p role="status">{owner?snap.acting?"你是临时房主。开局后离线玩家由电脑代打。":"你是房主，空位由电脑补齐。":snap.presence?.[snap.host]==="away"?"房主已离线，满 120 秒后自动交接。":snap.prepared[snap.me]?"已准备，等待开局。":"请点击「准备」。"}</p>
       <div className="chairs">{snap.names.map((n,i)=><span key={i}>
         {snap.presence?.[i]==="online"&&<button className="seat-choice"
@@ -749,7 +756,7 @@ export default function Table() {
       <div className="room-number">房间号 <strong>{snap.link.split("#")[1]}</strong></div>
       {deadline}{invitation}
       <div className="actions">{copyLink}
-      {session.current&&<Ready s={snap} session={session.current}/>}</div>
+      {switching!==null?<button disabled className="primary">正在切换模式…</button>:session.current&&<Ready s={snap} session={session.current}/>}</div>
       <p className="waiting-help">点空位移动，点座位互动或换座<br/>连续 10 分钟无人在线将散桌</p>
       {admin&&<div className="manage-room"><button onClick={()=>open("renew")}>更换邀请链接</button><button onClick={()=>open("dissolve")}>解散房间</button></div>}
     </section>}
