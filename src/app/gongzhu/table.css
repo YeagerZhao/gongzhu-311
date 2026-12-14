@@ -124,7 +124,6 @@
 }
 @media(orientation:landscape) and (max-height:600px){
  .gz :is(.player,.my-pile) .sale-effect{padding:2px 5px;font-size:11px}
- .gz .field:has(.right .card-info)>.turn-clock{right:22%}
  .gz .field:has(.left .card-info) .stamp{top:auto;bottom:0}
  .gz .field .player:is(.self,.top){padding-block:2px}
 }
@@ -144,30 +143,30 @@
 .gz .field .player:is(.self,.top){position:relative;left:auto;transform:none;justify-self:center;max-width:45%}
 .gz .field .player.self{grid-row:3}
 .gz .field .player.top{grid-row:1}
-.gz .turn-clock{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid #edcf8588;border-radius:20px;background:#062e2a;color:var(--gold);font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
-.gz .field>.turn-clock{position:absolute;right:2%;top:0}
+.gz .turn-clock{--dial:38px;display:inline-grid;place-items:center;gap:4px;vertical-align:middle;white-space:nowrap;color:#ffe297;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums;pointer-events:none}
+.gz .turn-dial{display:grid;place-items:center;width:var(--dial);height:var(--dial);position:relative;border-radius:50%;background:#06332ed9;box-shadow:0 2px 8px #04171355;font-size:calc(var(--dial)*.37)}
+.gz .turn-dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.gz .turn-dial .time-arc{transition:stroke-dashoffset .4s linear}
+.gz .turn-clock.urgent{color:#ff9785}
 .gz .turn-center{position:absolute;display:grid;place-items:center;inset:0;pointer-events:none}
-.gz .turn-center.following{top:calc(50% + var(--played)*.40);bottom:auto}
-.gz .turn-center .my-turn{flex-wrap:wrap;justify-content:center;gap:3px 5px;z-index:2;padding:6px 14px;border:2px solid #ffedba;border-radius:14px 5px;background:linear-gradient(145deg,#fff0b8,#f5b956);color:#47270c;box-shadow:0 3px #915029,0 0 20px #ffc85066;animation:turn-in .38s ease-out}
-.gz .my-turn strong{font-size:clamp(16px,1.45vw,21px);letter-spacing:.08em;line-height:1.3}
-.gz .field:has(.my-turn) .player.self{outline:2px solid #ffe5a6;outline-offset:2px;box-shadow:0 0 24px #ffc45072}
-@keyframes turn-in{from{transform:translateY(-6px) scale(.93);opacity:.4}65%{transform:scale(1.06)}}
-@media(max-width:760px),(max-height:600px){
- .gz .turn-center .my-turn{width:102px;gap:0 3px;padding:3px 1px;font-size:11px}
- .gz .my-turn strong{width:100%;font-size:14px;letter-spacing:.02em}
+.gz .turn-center .my-turn{--dial:clamp(42px,calc(var(--played)*1.18),88px);gap:7px}
+.gz .my-turn strong{font-size:clamp(15px,calc(var(--played)*.31),26px);letter-spacing:.08em;text-shadow:0 2px 3px #05231c,0 0 14px #ffbf4770}
+.gz .turn-center.following{top:calc(50% + var(--played)*.42);bottom:auto}
+.gz .following .my-turn{--dial:calc(var(--played)*.82);gap:calc(var(--played)*.06)}
+.gz .following strong{font-size:clamp(11px,calc(var(--played)*.26),20px);letter-spacing:.04em}
+.gz .opponent-clock{position:absolute;display:grid;place-items:center;width:var(--played);height:calc(var(--played)*1.4);pointer-events:none}
+.gz .opponent-clock .turn-clock{--dial:calc(var(--played)*.78);color:#d1e8d6}
+.gz .opponent-clock .urgent{color:#ff9785}
+.gz .opponent-clock.left{left:0}.gz .opponent-clock.right{right:0}.gz .opponent-clock.top{top:0}
+.gz:has(.my-turn):after{border-color:#ffdd80;outline-color:#ffce6a94;box-shadow:inset 0 0 17px #ffc35769,0 0 9px #ffda6770}
+.gz:has(.my-turn) .player.self{outline:2px solid #ffe5a6;outline-offset:2px;box-shadow:0 0 24px #ffc45072}
+@media(prefers-reduced-motion:no-preference){
+ .gz:has(.my-turn):after{animation:turn-glow 1.8s ease-in-out infinite alternate}
 }
-.gz .turn-center .my-turn strong{width:100%}
-.gz .turn-center.following .my-turn{width:clamp(62px,calc(var(--played)*1.14),118px);padding:3px 0;gap:0 3px;line-height:1.2;font-size:clamp(11px,calc(var(--played)*.17),15px)}
-.gz .following .my-turn strong{font-size:clamp(13px,calc(var(--played)*.215),21px);letter-spacing:0}
-.gz .following .my-turn svg{width:1em;height:1em}
-@media(max-width:760px),(max-height:600px){
- .gz .turn-center.following{top:calc(50% + var(--played)*.8)}
- .gz .turn-center.following .my-turn{width:91px;gap:0 3px;padding:1px 0}
-}
-.gz .turn-clock.urgent{background:#932533;border-color:#ffcab0;color:#fff4de;box-shadow:0 0 10px #ee643b66}
+@keyframes turn-glow{to{border-color:#fff4bf;box-shadow:inset 0 0 30px #ffbf4b88,0 0 13px #ffda67ac;outline-color:#ffe9a6}}
 .gz .clock-notice{position:sticky;top:0;background:#103e39;padding:4px 0 8px;color:#ffe2a7}
 .gz .autoplay{position:absolute;top:-6px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 4px;background:#813127;border-radius:4px;font-size:11px}
-@media(max-width:760px),(max-height:600px){.gz .turn-clock{font-size:12px;padding:3px 6px;gap:3px}.gz .turn-clock svg{width:13px}}
+
 .gz .trick,.gz .auction{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 .gz .trick{--played:min(8.2vw,11.6vh,26.5cqh);width:calc(var(--played)*3.25);height:calc(var(--played)*3.72);display:grid;place-items:center}
 .gz .lead-suit{display:grid;place-items:center;width:calc(var(--played)*.68);aspect-ratio:1;border-radius:50%;background:#fff2ce;color:var(--ink);font:bold calc(var(--played)*.51)/1 Georgia,serif;box-shadow:0 0 0 2px #bd9550,0 3px 9px #03181499;pointer-events:none}
@@ -178,6 +177,7 @@
 .gz .played.left{left:0}.gz .played.right{right:0}.gz .played.top{top:0}.gz .played.self{bottom:0}
 .gz .auction{width:48%}
 .gz .auction p{margin:5px auto}
+.gz .controls .tier-note{color:var(--tint);font-weight:650;letter-spacing:.05em}
 .gz .clock{margin:8px auto;font-variant-numeric:tabular-nums;color:var(--gold)}
 .gz progress{width:min(60%,175px);accent-color:var(--gold);height:10px}
 .gz .controls{flex-direction:column;min-height:49px;margin:1px 0 12px;gap:8px}

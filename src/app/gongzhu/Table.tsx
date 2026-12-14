@@ -177,7 +177,13 @@ function Card({c,tier}:{c:string;tier?:Sale["type"]}) {
   const portrait=["♠Q","♦J"].includes(c);
   return <span className={"card"+(red(c)?" red":"")} data-tier={tier} data-rank={value}>
     {corner}
-    {portrait?<svg viewBox="-54 -109 108 218" className="court" aria-hidden="true">
+    {c==="♣10"||c==="♥A"?<svg className="court special-emblem" viewBox="0 0 100 214" aria-hidden="true">
+      <path d="M50 4 94 61V153L50 210 6 153V61Z" fill="#fff1cb" stroke="#bd8a38" strokeWidth="4"/>
+      {[0,180].map(angle=><path key={angle} transform={`rotate(${angle} 50 107) translate(50 41) scale(1.5)`} fill="currentColor" d={pipPaths[c[0]]}/>)}
+      <ellipse cx="50" cy="107" rx="47" ry="53" fill={red(c)?"#92223a":"#132f38"} stroke="#e9b855" strokeWidth="5"/>
+      {red(c)?<path d={pipPaths["♥"]} transform="translate(50 109) scale(3.5)" fill="#fd6156" stroke="#ffdb92" strokeWidth="1"/>:
+        <path d="M63 64 20 114H45L36 150 80 99H55Z" fill="#ffcb51" stroke="#fff1b5" strokeWidth="4" strokeLinejoin="round"/>}
+    </svg>:portrait?<svg viewBox="-54 -109 108 218" className="court" aria-hidden="true">
       <use href={"/gongzhu.svg#"+(c==="♠Q"?"queen":"jack")}/>
     </svg>:pips[value]?<PipFace suit={c[0]} positions={pips[value]}/>
       :<Court card={c}/>}
@@ -194,10 +200,13 @@ function TurnClock({deadline,nextDeal=false,mine=false}:{deadline:number;nextDea
   },[deadline]);
   if(nextDeal)return <p className="next-deal" role="timer">{seconds?<><strong>{seconds}</strong> 秒后开始下一局</>:"正在发牌…"}</p>;
   return <span className={"turn-clock"+(mine?" my-turn":"")+(seconds<=10?" urgent":"")} title="到时由电脑代出本手">
+    <span className="turn-dial" role="timer" aria-label={"剩余 "+seconds+" 秒"}>
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+        <circle cx="24" cy="24" r="21.5" opacity=".2"/>
+        <circle className="time-arc" cx="24" cy="24" r="21.5" pathLength="120" strokeDasharray="120" strokeDashoffset={turnSeconds-seconds} strokeLinecap="round"/>
+      </svg>{seconds}
+    </span>
     {mine&&<strong role="status">我的回合</strong>}
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="10" cy="10" r="8"/><path d="M10 5v5l4 2"/>
-    </svg>{seconds} 秒
   </span>;
 }
 function Rules(){
@@ -506,7 +515,6 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
     <PresenceNotice s={s}/>
     <div className="field">
       <div className="stamp"><span>第 {g.round} 局</span> <span>{g.count+1} / 13 轮</span></div>
-      {g.phase==="出牌"&&!mine&&!bots[g.turn]&&(!s.presence||s.presence[g.turn]==="online")&&<TurnClock deadline={g.deadline} key={g.deadline}/>}
       {seats.map(i=>{
         const pos=dirs[(i-me+4)%4];
         const status=s.presence?.[i];
@@ -525,11 +533,11 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
         </div>;
       })}
       <div className="arena">{timed?<div className="auction">
-        <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌阶段 · ×4"}</h2>
+        <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌阶段"}</h2>
         {selling&&<><div className="clock"><progress max={duration} value={left}/> {Math.ceil(left/1000)} 秒</div>
         <p>{!available.length?"你没有可卖的牌":g.ready[me]?(pending.length?"已确认卖出":"已确认不卖"):available.map(c=><Mark key={c} c={c}/>)}</p>
 </>}
-      </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{mine&&<div className={suit?"turn-center following":"turn-center"}><TurnClock deadline={g.deadline} mine key={g.deadline}/></div>}{suit?<span className={"lead-suit"+(red(suit)?" red":"")} role="img" aria-label={"本轮花色为"+suitNames[suit]}>{suit}</span>:!mine&&<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
+      </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{g.phase==="出牌"&&!mine&&!bots[g.turn]&&s.presence?.[g.turn]==="online"&&<div className={"opponent-clock "+dirs[(g.turn-me+4)%4]}><TurnClock deadline={g.deadline} key={g.deadline}/></div>}{mine&&<div className={suit?"turn-center following":"turn-center"}><TurnClock deadline={g.deadline} mine key={g.deadline}/></div>}{suit?<span className={"lead-suit"+(red(suit)?" red":"")} role="img" aria-label={"本轮花色为"+suitNames[suit]}>{suit}</span>:!mine&&bots[g.turn]&&<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
     </div>
     <div className="controls" aria-live="polite">
       {choosing&&<>
@@ -556,9 +564,9 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
             {quickSale?"卖出":"确认卖牌"}
           </button>
         </div>
-        <small>{quickSale?"超时默认不卖":pending.length?<>已选 {pending.map(c=><Mark key={c} c={c}/>)}，再点取消</>:available.length>1?"点选亮边手牌，可多选":"点选亮边手牌"}</small>
+        {!quickSale&&<small>{pending.length?<>已选 {pending.map(c=><Mark key={c} c={c}/>)}，再点取消</>:available.length>1?"点选亮边手牌，可多选":"点选亮边手牌"}</small>}
       </>}
-      {timed&&!canSell&&<span>{g.phase==="发牌"?"每人 13 张":"等待公布"}</span>}
+      {quickSale?<small className="tier-note" data-tier={g.phase}>该阶段卖牌效果翻倍再翻倍</small>:timed&&!canSell&&<span>{g.phase==="发牌"?"每人 13 张":"等待公布"}</span>}
     </div>
     <div className="hand" aria-label="我的手牌">
       {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{
