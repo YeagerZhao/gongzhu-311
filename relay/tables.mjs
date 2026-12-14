@@ -2,7 +2,7 @@ import { randomInt, randomBytes } from "node:crypto";
 import { advance, finishQuickSale, nextDeadline, botCard, botSale, deal, move, options, seats, view } from "../src/app/gongzhu/game.ts";
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const MAX_ROOMS=5, TAKEOVER=120000, RESERVE=600000, TTL=5*3600000;
+export const MAX_ROOMS=5, TAKEOVER=30000, HOST_HANDOVER=120000, RESERVE=600000, TTL=5*3600000;
 export const rooms=new Map(), tickets=new Map();
 
 export function send(ws,data){
@@ -84,7 +84,7 @@ export class Table {
         this.original=null;
       }else if(!old||old.relinquished){
         this.assign(first);
-      }else if(!old.ws&&first&&(this.original||Date.now()-old.offline>=TAKEOVER)){
+      }else if(!old.ws&&first&&(this.original||Date.now()-old.offline>=HOST_HANDOVER)){
         this.original??=old;
         this.assign(first);
       }
@@ -95,6 +95,7 @@ export class Table {
     if(p.offline&&Date.now()-p.offline>=RESERVE)return ws.close(4001);
     if(p.ws){p.ws.player=null;p.ws.close(4009)}
     clearTimeout(p.autoTimer);
+    clearTimeout(p.hostTimer);
     clearTimeout(p.expiry);
     p.ws=ws;
     ws.player=p;
@@ -137,6 +138,7 @@ export class Table {
   clear(p){
     this.cancelSwap(p);
     clearTimeout(p.autoTimer);
+    clearTimeout(p.hostTimer);
     clearTimeout(p.expiry);
     tickets.delete(p.token);
     if(p.ws)p.ws.player=null;
@@ -174,10 +176,13 @@ export class Table {
     p.offline=Date.now();
     p.proxy=explicit;
     p.relinquished=explicit&&p.i===this.host;
-    p.autoTimer=setTimeout(()=>{
+    if(this.game&&!explicit)p.autoTimer=setTimeout(()=>{
       if(this.game){p.proxy=true;this.schedule()}
-      else this.refresh();
     },TAKEOVER);
+    // A match may finish between bot takeover and the lobby handover deadline.
+    if(p.i===this.host&&!explicit)p.hostTimer=setTimeout(()=>{
+      if(!this.game)this.refresh();
+    },HOST_HANDOVER);
     p.expiry=setTimeout(()=>{
       this.clear(p);
       if(this.game)this.schedule();

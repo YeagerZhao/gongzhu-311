@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Table, enter, rooms, tickets, TAKEOVER, RESERVE } from "../relay/tables.mjs";
+import { Table, enter, rooms, tickets, RESERVE } from "../relay/tables.mjs";
 
 function socket(){
   return {readyState:1,send(text){ this.last=JSON.parse(text).state },close(code){this.code=code;this.readyState=3}};
@@ -37,7 +37,7 @@ test("lobby resume keeps the invitation, own profile and ready state",t=>{
   assert.equal(host.last.prepared[1],true);
   table.leave(host.player);
   assert.equal(guest.last.presence[0],"away");
-  t.mock.timers.tick(TAKEOVER-1);
+  t.mock.timers.tick(119999);
   const back=socket();
   enter(back,{version:2,type:"resume",token});
   t.mock.timers.tick(RESERVE);
@@ -57,7 +57,7 @@ test("lobby handover follows online join order and supports a host outside seat 
   table.add(third,{name:"third"});
   table.leave(guest.player);
   table.leave(host.player);
-  t.mock.timers.tick(TAKEOVER-1);
+  t.mock.timers.tick(119999);
   assert.equal(third.last.host,0);
   t.mock.timers.tick(1);
   assert.equal(third.last.host,2);
@@ -158,9 +158,9 @@ test("private hand, membership and the same seat after network loss",t=>{
   assert.equal(duplicate.last.me,-1);
   table.leave(id);
   assert.equal(host.last.presence[1],"away");
-  t.mock.timers.tick(TAKEOVER-1);
+  t.mock.timers.tick(29999);
   assert.equal(host.last.presence[1],"away");
-  t.mock.timers.tick(2);
+  t.mock.timers.tick(1);
   assert.equal(host.last.presence[1],"bot");
   const back=socket();
   enter(back,{version:2,type:"resume",token});
@@ -171,11 +171,32 @@ test("private hand, membership and the same seat after network loss",t=>{
   t.mock.timers.tick(RESERVE);
   assert.ok(!tickets.has(token));
 });
+test("a disconnected host gets bot play at 30s but lobby handover only at 120s",t=>{
+  const {table,host,friend}=start(t);
+  const g=table.game;
+  Object.assign(g,{phase:"出牌",turn:0,deadline:Date.now()+120000});
+  table.leave(host.player);
+  t.mock.timers.tick(29999);
+  assert.equal(friend.last.presence[0],"away");
+  assert.equal(g.trick.length,0);
+  t.mock.timers.tick(1);
+  assert.equal(friend.last.presence[0],"bot");
+  t.mock.timers.tick(650);
+  assert.equal(g.trick[0].seat,0);
+  assert.equal(g.trick[0].auto,true);
+  g.phase="结算";
+  g.over=true;
+  table.schedule();
+  t.mock.timers.tick(89349);
+  assert.equal(friend.last.host,0);
+  t.mock.timers.tick(1);
+  assert.equal(friend.last.host,1);
+});
 test("host handoff waits for the match, final scores persist individually until lobby return",t=>{
   const {table,host,friend,third}=start(t);
   const token=host.last.token;
   table.leave(host.player);
-  t.mock.timers.tick(TAKEOVER+1);
+  t.mock.timers.tick(120001);
   assert.equal(table.host,0);
   table.game.over=true;
   table.game.phase="结算";
