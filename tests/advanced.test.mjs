@@ -15,10 +15,22 @@ test("7/9 slots, force then retract, public effects but private choices",()=>{
   g.hands=[["♠Q","♠K"],["♦J"],["♣10"],["♥A"]];
   g.sales={"♥A":{owner:3,type:"天",factor:4}};
   g.phase="卖";advance(g,g.deadline);
+  const shown=g.deadline;
+  assert.equal(g.phase,"公布");
+  assert.deepEqual(Object.keys(view(g,1).sales),["♥A"]);
+  assert.equal(view(g,1).turn,-1);
+  assert(!move(g,0,{action:"skill",step:"强制卖",picks:["yes","",""]},shown-1));
+  prepareSkills(g,()=>true,shown-1);
+  assert.deepEqual(g.magic.kits[0].spent,[]);
+  advance(g,shown-1);assert.equal(g.phase,"公布");
+  advance(g,shown);
   assert.equal(g.phase,"强制卖");
+  assert.equal(g.deadline-shown,8000);
   assert(use(g,0,["yes","",""]));
   assert.equal(g.sales["♥A"].factor,4);
   assert.equal(g.phase,"技能");
+  assert.equal(view(g,1).sales["♠Q"].type,"技");
+  assert.equal(Object.keys(view(g,1).sales).length,4);
   assert(!use(g,0,["","♦J",""]));
   assert(use(g,0,["","♠Q","♠Q"]));
   assert(!use(g,0,["","♠Q","♠Q"]));
@@ -32,8 +44,24 @@ test("7/9 slots, force then retract, public effects but private choices",()=>{
   assert.equal(g.sales["♠Q"].owner,0);
   assert.equal(score(["♠Q"],g.sales,g.magic.boosts).points,-800);
 });
+test("third sale exposes the fourth before rune use, skipping an unnecessary force",()=>{
+  const g=table([0,2]);
+  g.hands=[["♠Q"],["♦J"],["♣10"],["♥A"]];
+  g.pending=[["♠Q"],["♦J"],["♣10"],[]];
+  g.phase="卖";
+  const end=g.deadline;
+  advance(g,end);
+  assert.equal(g.deadline-end,2000);
+  assert.equal(view(g,0).sales["♥A"].type,"强");
+  advance(g,g.deadline);
+  assert.equal(g.phase,"技能");
+  assert.equal(g.deadline-end,17000);
+  assert.deepEqual(g.magic.kits[0].spent,[]);
+});
 test("blind double does not reveal owner, repeated transformer and heart effects",()=>{
   const g=table([2,2,2]);g.phase="卖";advance(g,g.deadline);
+  advance(g,g.deadline);
+  assert.equal(g.phase,"技能");
   assert(use(g,0,["♣10","♣10","♥A"]));
   assert.deepEqual(view(g,0).sales,{});
   assert.equal(score(["♣10","♥K"],g.sales,g.magic.boosts).points,-640);
@@ -58,6 +86,8 @@ test("each rescue spends one per loser only on unanimity and carries over",()=>{
 });
 test("bot skill steps resolve with no passenger input",()=>{
   const g=table([],[0,2,4],[1,2,3],[2,2,4]);g.phase="卖";advance(g,g.deadline);
+  prepareSkills(g,i=>i>0);assert.equal(g.phase,"公布");
+  advance(g,g.deadline);
   prepareSkills(g,i=>i>0);assert.equal(g.phase,"出牌");
 });
 test("host controls mode, readiness, private kits and in-game lock",t=>{

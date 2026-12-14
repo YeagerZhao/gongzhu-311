@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { starter,inSkill,type Loadout,legal, liveScore, score, wonMatch, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
+import { special,starter,inSkill,type Loadout,legal, liveScore, score, wonMatch, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
 import { icons, room, savedSeats, type SavedSeat, type Snapshot } from "./room";
 import { Social } from "./Social";
 import { Equipped,Modes,LoadoutEditor,RuneBag,SkillStep,RuneFlash } from "./Runes";
@@ -186,6 +186,21 @@ function Card({c,tier}:{c:string;tier?:Sale["type"]}) {
     {corner}
   </span>;
 }
+const saleNames={天:"天牌",地:"地牌",卖:"已卖",强:"自动卖",技:"强制卖",缩:"已缩回"};
+function SaleSummary({g,me,names}:{g:Game;me:number;names:string[]}) {
+  return <div className="sale-summary" role="group" aria-label="卖牌结果">
+    {special.map(c=>{
+      const sale=g.sales[c];
+      const owner=sale&&(sale.owner===me?"我":names[sale.owner]);
+      const status=sale?saleNames[sale.type]:"未卖";
+      return <div key={c} data-sale={sale?.type} aria-label={[c,status,owner].filter(Boolean).join(" ")}>
+        <Card c={c} tier={sale?.type}/>
+        <strong>{status}</strong>
+        {sale&&<span title={owner}>{owner}</span>}
+      </div>;
+    })}
+  </div>;
+}
 function TurnClock({deadline,nextDeal=false,mine=false}:{deadline:number;nextDeal?:boolean;mine?:boolean}){
   const [seconds,setSeconds]=useState(nextDeal?intermissionSeconds:turnSeconds);
   useEffect(()=>{
@@ -237,7 +252,7 @@ function Rules(){
     <p><b>大齐</b>　有人同一局收齐 16 张分牌，也会结束整场。同一人同时达成红猪和大齐，只记大齐。</p>
     <h3>进阶模式</h3>
     <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。开局后显示各家的符文。点玩家信息框查看装配和效果。使用次数只有本人可见，自己的符文面板中灰色表示已用。</p>
-    <p>卖牌后先决定是否强制卖（8 秒），再选择缩回或翻倍（15 秒）。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
+    <p>卖牌结果先展示 2 秒。接着用 8 秒决定是否强制卖，再用 15 秒选择缩回和翻倍。两次选择都能看到已卖牌和卖牌人。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
     <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。红猪或大齐直接结束。其余情况下，所有达到 −1000 或更低的玩家都在 15 秒内选择「续一局」，各消耗一枚续命灯，保留总分再打一局。下一局可再次使用。</p>
     <h3>怎么看牌桌</h3>
     <figure className="table-example">
@@ -513,7 +528,9 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
   return <section className="board">
     <PresenceNotice s={s}/>
     <RuneFlash g={g}/>
-    {inSkill(g)?<div className="field rune-field"><div className="skill-people">{seats.map(i=><button key={i} onClick={()=>react(i)}><span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span><b>{i===me?"我":names[i]}</b></button>)}</div><SkillStep key={g.phase} g={g} me={me} names={names} send={session.send}/></div>:<><div className="field">
+    {g.phase==="公布"||inSkill(g)?<div className="field rune-field"><div className="skill-people">{seats.map(i=><button key={i} onClick={()=>react(i)}><span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span><b>{i===me?"我":names[i]}</b></button>)}</div><SkillStep key={g.phase} g={g} me={me} send={session.send}>
+        {g.phase!=="续局"&&<SaleSummary g={g} me={me} names={names}/>}
+      </SkillStep></div>:<><div className="field">
       <div className="stamp"><span>第 {g.round} 局</span> <span>{g.count+1} / 13 轮</span></div>
       {seats.map(i=>{
         const pos=dirs[(i-me+4)%4];

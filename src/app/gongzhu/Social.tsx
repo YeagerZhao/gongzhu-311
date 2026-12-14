@@ -145,7 +145,7 @@ export function Social({s,swap,feed,target,react,edit,Seal}:Options){
   const [effects,draw]=useState<Event[]>([]);
   const [showFx,fx]=useState(()=>setting("fx")),[showText,show]=useState(()=>setting("text"));
   useLayoutEffect(()=>{chat([]);draw([]);react(null)},[seats,react]);
-  useLayoutEffect(()=>{if(["技能","强制卖","续局"].includes(g?.phase??"")){toggle(false);react(null)}},[g?.phase,react]);
+  useLayoutEffect(()=>{if(["公布","技能","强制卖","续局"].includes(g?.phase??"")){toggle(false);react(null)}},[g?.phase,react]);
   const panel=useRef<HTMLDivElement>(null),log=useRef<HTMLDivElement>(null),launcher=useRef<HTMLDivElement>(null);
   const drag=useRef<{dx:number;dy:number}|null>(null),position=useRef<Point|null>(null);
   function locate(el:HTMLDivElement,x:number,y:number){

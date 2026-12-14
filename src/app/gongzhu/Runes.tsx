@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {slots,targets,runeNames,skillNames,special,type Game,type Move,type Loadout} from "./game";
 import "./runes.css";
 
@@ -70,12 +70,12 @@ export function RuneBag({g,me}:{g:Game;me:number}){
     {magic.events.length>0&&<p>本局效果 · {magic.events.join("　")}</p>}
   </div>
 }
-export function SkillStep({g,me,send,names}:{g:Game;me:number;names:string[];send:(m:Move)=>void}){
+export function SkillStep({g,me,send,children}:{g:Game;me:number;children:ReactNode;send:(m:Move)=>void}){
   const kit=g.magic!.kits[me];
   const empty=kit.items.map(()=>""),[picks,set]=useState(empty),[now,tick]=useState(Date.now);
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),200);return ()=>clearInterval(t)},[]);
   const left=Math.max(0,Math.ceil((g.deadline-now)/1000));
-  const first=g.phase==="强制卖",save=g.phase==="续局",done=g.ready[me];
+  const preview=g.phase==="公布",first=g.phase==="强制卖",save=g.phase==="续局",done=g.ready[me];
   const [sent,markSent]=useState<Game|null>(null);
   const submit=(list:string[])=>{
     if(sent===g)return;
@@ -83,22 +83,33 @@ export function SkillStep({g,me,send,names}:{g:Game;me:number;names:string[];sen
     send({action:"skill",step:g.phase,picks:list});
   };
   const one=kit.items.findIndex((_,j)=>targets(g,me,j).length);
+  const sold=Object.keys(g.sales).length;
+  const forced=g.magic!.events.includes("强制卖");
+  const title=save?"苟一把":preview?"卖牌结果":first?"强制卖":"缩回与翻倍";
+  const hint=save?"累计 "+g.totals[me]+" 分 · 所有出局者同意才续一局"
+    :preview?(sold?"已卖 "+sold+" 张":"本局无人卖牌")
+    :first?"使用后，剩余 "+(4-sold)+" 张全部卖出"
+    :forced?"强制卖已生效":"每枚符文选一张，再点取消";
   return <div className="skill-step">
-    <h2>{save?"苟一把":first?"技能阶段 · 强制卖":"技能阶段 · 缩回与翻倍"} <small>{left} 秒</small></h2>
-    <div className="skill-status">{save?"累计 "+g.totals[me]+" 分 · 所有出局者同意才续一局":first?"一枚符文卖出所有未卖的特殊牌":g.magic!.events.includes("强制卖")?"强制卖已生效，可缩回自己的牌":"每枚选一个目标，再点可取消"}</div>
-    {!save&&<div className="revealed">{Object.entries(g.sales).map(([c,v])=><span key={c} className={/[♥♦]/.test(c)?"warm-suit":""}>{c} · {v.owner===me?"你":names[v.owner]} ×{v.factor}</span>)}</div>}
-    {done||sent===g?<p>{done?"等待其他玩家选择":"正在提交…"}</p>:<>
-      {first||save?<Sigil id={save?4:0}/>:kit.items.map((id,j)=>{
-        const options=targets(g,me,j);
-        if(!options.length)return null;
-        return <div key={j} className="skill-choice"><Sigil id={id}/>{skillNames[id]}
-          {options.map(c=><button key={c} className={/[♥♦]/.test(c)?"warm-suit":""} aria-pressed={picks[j]===c} disabled={id===1&&picks.includes(c)&&picks[j]!==c}
-            onClick={()=>set(picks.map((x,k)=>k===j?(x===c?"":c):x))}>{id===2&&c===special[3]?"红桃":c}</button>)}</div>
-      })}
-      <div className="actions">
-        <button disabled={!left} onClick={()=>submit(empty)}>{save?"不续局":"跳过"}</button>
-        <button className="primary" disabled={!left||(!(first||save)&&!picks.some(Boolean))}
-          onClick={()=>submit(first||save?empty.map((_,j)=>j===one?"yes":""):picks)}>{save?"续一局":first?"强制卖":"确认使用"}</button>
+    <h2>{title} <small>{left} 秒</small></h2>
+    {children}
+    {preview?<div className="skill-status" role="status">{hint}</div>
+    :done||sent===g?<p>{done?"等待其他玩家选择":"正在提交…"}</p>:<>
+      <div className="skill-status">{hint}</div>
+      {save&&<Sigil id={4}/>}
+      <div className="skill-commands">
+        {!save&&!first&&kit.items.map((id,j)=>{
+          const options=targets(g,me,j);
+          if(!options.length)return null;
+          return <div key={j} className="skill-choice"><Sigil id={id}/>{skillNames[id]}
+            {options.map(c=><button key={c} className={/[♥♦]/.test(c)?"warm-suit":""} aria-pressed={picks[j]===c} disabled={id===1&&picks.some((x,k)=>k!==j&&kit.items[k]===1&&x===c)}
+              onClick={()=>set(picks.map((x,k)=>k===j?(x===c?"":c):x))}>{id===2&&c===special[3]?"红桃":c}</button>)}</div>
+        })}
+        <div className="actions">
+          <button disabled={!left} onClick={()=>submit(empty)}>{save?"不续局":"跳过"}</button>
+          <button className="primary" disabled={!left||(!(first||save)&&!picks.some(Boolean))}
+            onClick={()=>submit(first||save?empty.map((_,j)=>j===one?"yes":""):picks)}>{save?"续一局":first?"强制卖":"确认使用"}</button>
+        </div>
       </div>
     </>}
   </div>

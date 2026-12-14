@@ -1,4 +1,4 @@
-.gz .modes,.gz .modes>div,.gz .slot-meter,.gz .skill-choice,.gz .rune-row,.gz .kit-editor label,.gz .revealed,.gz .rune-flash,.gz .rune-flash span{display:flex;gap:7px;align-items:center;justify-content:center}
+.gz .modes,.gz .modes>div,.gz .slot-meter,.gz .skill-choice,.gz .rune-row,.gz .kit-editor label,.gz .rune-flash,.gz .rune-flash span{display:flex;gap:7px;align-items:center;justify-content:center}
 .gz .modes{margin:10px auto;font-size:14px}
 .gz .modes>div{padding:3px;border:1px solid #dbb47180;border-radius:22px;background:#062f2dc9;gap:0}
 .gz .modes button{font-size:inherit;background:none;border:0;border-radius:18px;padding:5px 15px;min-height:34px;color:#b7d6cb}
@@ -37,8 +37,53 @@
 .gz .skill-status{color:#bddece;margin:6px 0;font-size:13px}
 .gz .skill-step>.sigil{height:54px;width:54px;animation:rune-in .36s ease-out}
 .gz .skill-step .actions{margin:10px auto 4px}
-.gz .skill-choice,.gz .revealed{font-size:13px;gap:5px;margin:6px auto}
-.gz .revealed{flex-wrap:wrap;color:#ffd693;font-size:12px}
+.gz .skill-choice{font-size:13px;gap:5px;margin:6px auto}
+.gz .sale-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:14px auto 9px;gap:4px;max-width:396px;line-height:1.35;font-size:13px}
+.gz .sale-summary>div{display:flex;align-items:center;flex-direction:column;min-width:0;gap:3px}
+.gz .sale-summary .card{--w:clamp(42px,min(14vw,7.2dvh),68px);margin-bottom:4px}
+.gz .sale-summary strong{color:#a5e9d5}
+.gz .sale-summary [data-sale=天] strong{color:var(--gold)}
+.gz .sale-summary [data-sale=地] strong{color:#dcbfff}
+.gz .sale-summary [data-sale=技] strong{color:#ffca81}
+.gz .sale-summary [data-sale=技] .card{box-shadow:0 0 0 2px #f2b867,0 0 13px #ffad4559}
+.gz .sale-summary>div:not([data-sale]) .card{opacity:.46}
+.gz .sale-summary>div:not([data-sale]) strong{color:#b2c9bf;font-weight:500}
+.gz .sale-summary>div>span[title]{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gz .sale-summary+.skill-status{border-top:1px solid #d8ba7445;padding-top:8px}
+.gz .skill-step h2 small{font-variant-numeric:tabular-nums;font-weight:550;letter-spacing:0}
+.gz .skill-step:has(.sale-summary) .actions{max-width:min(310px,calc(100% - 92px))}
+.gz .skill-step:has(.sale-summary) .actions button{min-width:80px;white-space:nowrap;padding:9px 4px}
+.gz .skill-step:has(.sale-summary){padding-block:12px}
+@media(min-height:521px){
+ .gz .board .field.rune-field:has(.sale-summary){justify-content:flex-start;padding-top:clamp(0px,30dvh - 228px,108px)}
+}
+@media(max-height:780px){
+ .gz .board .field.rune-field{gap:6px}
+ .gz .skill-step:has(.sale-summary){padding:8px}
+ .gz .sale-summary{font-size:12px;margin:6px auto 4px}
+ .gz .sale-summary>div{gap:1px}
+ .gz .sale-summary+.skill-status{padding-top:4px;margin:4px 0}
+ .gz .skill-step .skill-choice{margin:3px auto}
+ .gz .skill-step:has(.sale-summary) .actions button{padding-block:6px;min-height:38px}
+ .gz .skill-step:has(.sale-summary) .actions{margin-block:4px}
+ .gz .skill-step .actions{margin:6px auto 4px}
+}
+@media(max-height:655px){
+ .gz .skill-step:has(.sale-summary) h2{font-size:16px}
+ .gz .skill-step:has(.sale-summary) .actions button{min-width:78px;font-size:14px;padding:6px 4px;min-height:35px}
+ .gz .sale-summary{margin:5px auto}
+ .gz .sale-summary .card{--w:35px}
+ .gz .skill-step .skill-choice button{min-height:32px;padding:2px 4px}
+ .gz .skill-people .seal{width:26px;height:26px}
+ .gz .skill-people b{margin-top:1px}
+ .gz .skill-step:has(.sale-summary){padding:6px}
+ .gz .skill-step .skill-choice .sigil{height:23px}
+}
+@media(orientation:portrait) and (max-height:620px){
+ .gz .sale-summary .card{width:42px;aspect-ratio:1.8;font-size:17px}
+ .gz .sale-summary .card :is(svg,b:last-child){display:none}
+ .gz .sale-summary .card b{position:static;display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;height:100%}
+}
 .gz .skill-choice .sigil{width:22px}
 .gz .skill-choice button{padding:4px;min-width:42px;min-height:36px;font-size:14px}
 .gz .skill-choice button[aria-pressed=true]{background:#ffdf9b;color:#48280b;animation:rune-in .24s ease-out}
@@ -86,7 +131,7 @@
 }
 
 .gz .mini-card[data-tier=缩]{background:#bcf1dd;outline:1px dashed #2f7962}
-.gz .skill-choice .warm-suit,.gz .revealed .warm-suit{color:#ff948a}
+.gz .skill-choice .warm-suit{color:#ff948a}
 .gz .skill-choice button.warm-suit[aria-pressed=true]{color:#a51928}
 .gz .field .player .score-total.danger{color:#ff9490}
 @media (max-height:520px) and (orientation:landscape){
@@ -94,6 +139,16 @@
  .gz .skill-people b{display:none}
  .gz .skill-step{width:74%}
  .gz .skill-step>.sigil{display:none}
+}
+@media (max-height:620px) and (orientation:landscape){
+ .gz .skill-step:has(.sale-summary){width:min(82%,710px);display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,1fr);align-items:center;column-gap:10px}
+ .gz .skill-step:has(.sale-summary)>:is(h2,.sale-summary,.skill-status){grid-column:1;width:100%}
+ .gz .skill-step:has(.sale-summary)>:is(.skill-commands,p){grid-area:1/2/4/3}
+ .gz .skill-step:has(.sale-summary) .actions{max-width:250px}
+ .gz .skill-step .skill-choice{gap:3px;font-size:12px}
+ .gz .skill-step .skill-choice button{min-width:38px}
+ .gz .skill-step:has(.sale-summary):not(:has(.skill-commands,p)){display:block;width:min(82%,400px)}
+ .gz .rune-field:has(.sale-summary) .skill-people{top:5px}
 }
 .gz .kit-editor .kit-cap{color:var(--gold);text-align:center;margin:4px auto 10px}
 .gz .overload-prompt{text-align:center;padding:12px 4px}

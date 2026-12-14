@@ -11,7 +11,7 @@ export const turnSeconds=120;
 export const intermissionSeconds=5;
 export const saleSeconds={天:5,地:5,卖:15};
 type Play = {seat:number; card:string; auto?:boolean};
-export type Phase = "天"|"发牌"|"地"|"卖"|"出牌"|"收牌"|"结算"|"技能"|"强制卖"|"续局";
+export type Phase = "天"|"发牌"|"地"|"卖"|"公布"|"出牌"|"收牌"|"结算"|"技能"|"强制卖"|"续局";
 export type Move = {action:"sell"|"play"|"ready"|"pass"|"skill"; card?:string;step?:Phase;picks?:string[]};
 export type Game = {
   magic?:Magic;
@@ -212,7 +212,12 @@ function closeSale(g:Game,now:number) {
   g.ready=seats.map(()=>false);
   g.pending=seats.map(()=>[]);
   g.phase=type==="天"?"发牌":type==="地" && Object.keys(g.sales).length<4?"卖":"出牌";
-  if(g.phase==="出牌"&&g.magic)return beginStep(g,"强制卖",now);
+  // Publish the original sales before even an instant bot can force the rest.
+  if(g.phase==="出牌"&&g.magic){
+    g.phase="公布";
+    g.deadline=now+2000;
+    return;
+  }
   g.deadline=now+(g.phase==="发牌"?1800:g.phase==="卖"?saleSeconds.卖*1000:turnSeconds*1000);
 }
 // Keep the 5-second display even when the table is empty. Only the authority
@@ -293,6 +298,7 @@ export function wonMatch(g:Game,i:number) {
 }
 export function advance(g:Game,now=Date.now()) {
   if(now<nextDeadline(g)) return;
+  if(g.phase==="公布")return beginStep(g,"强制卖",now);
   if(inSkill(g))return resolveStep(g,now);
   if(g.phase==="结算") {
     if(!g.over) Object.assign(g,deal(g,now));
@@ -334,7 +340,7 @@ export function view(g:Game,i:number) {
   const sales=Object.fromEntries(Object.entries(g.sales).filter(([c,s])=>
     n===13 || g.hands[s.owner].slice(0,n).includes(c)));
   const magic=g.magic&&{...g.magic,kits:g.magic.kits.map((k,j)=>j===i?k:{overload:k.overload,items:[...k.items],spent:[]})};
-  return {...g,...(magic?{magic}:{}),sales,turn:inSkill(g)||["天","发牌","地","卖"].includes(g.phase)?-1:g.turn,
+  return {...g,...(magic?{magic}:{}),sales,turn:inSkill(g)||["天","发牌","地","卖","公布"].includes(g.phase)?-1:g.turn,
     hands:g.hands.map((h,j)=>i===j?h.slice(0,n):Array(Math.min(n,h.length)).fill("")),
     pending:g.pending.map((p,j)=>i===j?[...p]:[]),ready:g.ready.map((r,j)=>i===j&&r)};
 }
