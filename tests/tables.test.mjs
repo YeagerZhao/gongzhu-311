@@ -95,6 +95,27 @@ test("explicit lobby exit passes the room immediately, empty rooms expire",t=>{
   assert.ok(!tickets.has(friend.last.token));
 });
 
+test("quick sales wait for eligible seats only; private decisions and five-second timeout",t=>{
+  const {table,host,friend}=start(t);
+  const g=table.game;
+  Object.assign(g,{phase:"天",deadline:Date.now()+5000,sales:{},ready:[false,false,false,false],pending:[[],[],[],[]],
+    hands:[["♠Q","♥A"],["♦J","♦8"],["♠5","♠6"],["♣2","♣10"]]});
+  table.schedule();
+  table.action(host.player,{action:"sell",card:"♠Q",revision:table.rev});
+  assert.deepEqual(friend.last.game.pending.flat(),[]);
+  t.mock.timers.tick(2300);
+  assert.equal(g.phase,"天");
+  table.action(friend.player,{action:"ready",revision:table.rev});
+  assert.equal(g.phase,"发牌");
+  t.mock.timers.tick(1801);
+  assert.equal(g.phase,"地");
+  assert.equal(g.deadline,Date.now()+5000);
+  t.mock.timers.tick(4999);
+  assert.equal(g.phase,"地");
+  t.mock.timers.tick(2);
+  assert.equal(g.phase,"卖");
+  assert.equal(g.sales["♥A"],undefined);
+});
 test("ordinary sales skip empty seats, respect other choices and pass atomically",t=>{
   const {table,host,friend,third}=start(t);
   const g=table.game;

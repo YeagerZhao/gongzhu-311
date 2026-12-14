@@ -9,7 +9,7 @@ export type Sale = { owner:number; type:"天"|"地"|"卖"|"强"; factor:number }
 type Sales = Record<string,Sale>;
 export const turnSeconds=120;
 export const intermissionSeconds=5;
-export const saleSeconds={天:5,地:10,卖:15};
+export const saleSeconds={天:5,地:5,卖:15};
 type Play = {seat:number; card:string; auto?:boolean};
 export type Phase = "天"|"发牌"|"地"|"卖"|"出牌"|"收牌"|"结算";
 export type Move = {action:"sell"|"play"|"ready"|"pass"; card?:string};
@@ -84,6 +84,19 @@ function closeSale(g:Game,now:number) {
   g.phase=type==="天"?"发牌":type==="地" && Object.keys(g.sales).length<4?"卖":"出牌";
   g.deadline=now+(g.phase==="发牌"?1800:g.phase==="卖"?saleSeconds.卖*1000:turnSeconds*1000);
 }
+// Keep the 5-second display even when the table is empty. Only the authority
+// sees all four hands and can end that phase at the 3-second mark.
+export function nextDeadline(g:Game){
+  if((g.phase==="天"||g.phase==="地")&&!seats.some(i=>options(g,i).length))return g.deadline-3000;
+  return g.deadline;
+}
+export function finishQuickSale(g:Game,now=Date.now()){
+  if(g.phase!=="天"&&g.phase!=="地")return false;
+  const eligible=seats.filter(i=>options(g,i).length);
+  if(!eligible.length||!eligible.every(i=>g.ready[i]))return false;
+  closeSale(g,now);
+  return true;
+}
 // In practice, each bot decides once per eligible card in each sale phase.
 // Closing the earth phase can immediately open the ordinary sale phase.
 export function preparePracticeSale(g:Game,now=Date.now()) {
@@ -94,12 +107,16 @@ export function preparePracticeSale(g:Game,now=Date.now()) {
       g.ready[i]=true;
     }
     // Pending bot choices are simultaneous. Only closeSale can force the fourth card.
+    if(g.phase!=="卖"){
+      if(!finishQuickSale(g,now))return;
+      continue;
+    }
     if(options(g,0).length) return;
     closeSale(g,now);
   }
 }
 
-export function move(g:Game,i:number,m:Move,now=Date.now(),practice=false) {
+export function move(g:Game,i:number,m:Move,now=Date.now()) {
   const c=m?.card;
   if(g.phase==="出牌" && i===g.turn && m?.action==="play" && c && legal(g).includes(c)) {
     g.hands[i].splice(g.hands[i].indexOf(c),1);
@@ -122,7 +139,7 @@ export function move(g:Game,i:number,m:Move,now=Date.now(),practice=false) {
     if(m?.action==="sell"&&c===card) g.pending[i]=[card];
     else if(m?.action!=="ready") return false;
     g.ready[i]=true;
-    if(practice) closeSale(g,now);
+    finishQuickSale(g,now);
     return true;
   }
   if(m?.action==="sell" && c && options(g,i).includes(c)) {
@@ -143,7 +160,7 @@ export function wonMatch(g:Game,i:number) {
   return g.totals[i]>=1000 || g.results[i]?.tag==="大齐";
 }
 export function advance(g:Game,now=Date.now()) {
-  if(now<g.deadline) return;
+  if(now<nextDeadline(g)) return;
   if(g.phase==="结算") {
     if(!g.over) Object.assign(g,deal(g,now));
     return;
@@ -189,6 +206,7 @@ export function botSale(g:Game,i:number) {
       g.pending[i].push(c);
   }
   if(g.phase==="卖") move(g,i,{action:"ready"});
+  else if(g.phase==="天"||g.phase==="地")g.ready[i]=true;
 }
 export function botCard(g:Game) {
   const cards=[...legal(g)].sort((a,b)=>rank(a)-rank(b));

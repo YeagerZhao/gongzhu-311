@@ -1,5 +1,5 @@
 import { randomInt, randomBytes } from "node:crypto";
-import { advance, botCard, botSale, deal, move, options, seats, view } from "../src/app/gongzhu/game.ts";
+import { advance, finishQuickSale, nextDeadline, botCard, botSale, deal, move, options, seats, view } from "../src/app/gongzhu/game.ts";
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const MAX_ROOMS=5, TAKEOVER=120000, RESERVE=300000, TTL=5*3600000;
@@ -179,6 +179,7 @@ export class Table {
         if(g.phase==="出牌")break;
       }
     }
+    if(finishQuickSale(g))return this.schedule();
     if(g.phase!=="发牌")this.rev++;
     this.publish();
     if(g.over)return;
@@ -193,7 +194,7 @@ export class Table {
       }
       if(this.players[g.turn].offline)return;
     }
-    const delay=Math.max(1,g.deadline-Date.now()+1);
+    const delay=Math.max(1,nextDeadline(g)-Date.now()+1);
     this.timer=setTimeout(()=>{advance(g);this.schedule()},g.phase==="发牌"?Math.min(delay,150):delay);
   }
   action(p,m){

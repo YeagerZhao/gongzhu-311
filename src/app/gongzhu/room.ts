@@ -1,4 +1,4 @@
-import { advance, botCard, deal, move, preparePracticeSale, view, type Game, type Move } from "./game";
+import { advance, nextDeadline, botCard, deal, move, preparePracticeSale, view, type Game, type Move } from "./game";
 
 export type SavedSeat={token:string; invite:string; name:string; saved:number};
 const prefix="gongzhu.seat.";
@@ -37,7 +37,7 @@ function practice(name:string,avatar:number,update:Update){
     if(g.phase==="出牌"&&g.turn!==0){
       timer=setTimeout(()=>{move(g,g.turn,{action:"play",card:botCard(g)});schedule()},650);
     }else{
-      const delay=Math.max(1,g.deadline-Date.now()+1);
+      const delay=Math.max(1,nextDeadline(g)-Date.now()+1);
       timer=setTimeout(()=>{advance(g);schedule()},g.phase==="发牌"?Math.min(150,delay):delay);
     }
   }
@@ -46,7 +46,7 @@ function practice(name:string,avatar:number,update:Update){
   return {stop,quit:stop,refresh(){},kick(){},profile(){},start(){if(g.over){g=deal();schedule()}},send(m:Move){
     if(stopped||g.over)return;
     if(g.phase==="出牌"&&Date.now()>=g.deadline){advance(g);schedule();return}
-    if(move(g,0,m,Date.now(),true))schedule();
+    if(move(g,0,m))schedule();
   }};
 }
 

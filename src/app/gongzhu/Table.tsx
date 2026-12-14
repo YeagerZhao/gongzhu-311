@@ -184,7 +184,7 @@ function Card({c,tier}:{c:string;tier?:Sale["type"]}) {
     {corner}
   </span>;
 }
-function TurnClock({deadline,nextDeal=false}:{deadline:number;nextDeal?:boolean}){
+function TurnClock({deadline,nextDeal=false,mine=false}:{deadline:number;nextDeal?:boolean;mine?:boolean}){
   const [seconds,setSeconds]=useState(nextDeal?intermissionSeconds:turnSeconds);
   useEffect(()=>{
     const update=()=>setSeconds(Math.max(0,Math.min(turnSeconds,Math.ceil((deadline-Date.now())/1000))));
@@ -193,7 +193,8 @@ function TurnClock({deadline,nextDeal=false}:{deadline:number;nextDeal?:boolean}
     return ()=>clearInterval(timer);
   },[deadline]);
   if(nextDeal)return <p className="next-deal" role="timer">{seconds?<><strong>{seconds}</strong> 秒后开始下一局</>:"正在发牌…"}</p>;
-  return <span className={"turn-clock"+(seconds<=10?" urgent":"")} title="到时由电脑代出本手">
+  return <span className={"turn-clock"+(mine?" my-turn":"")+(seconds<=10?" urgent":"")} title="到时由电脑代出本手">
+    {mine&&<strong role="status">我的回合</strong>}
     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <circle cx="10" cy="10" r="8"/><path d="M10 5v5l4 2"/>
     </svg>{seconds} 秒
@@ -209,7 +210,7 @@ function Rules(){
     <p>只有这四张牌能卖。卖出后亮给大家看，牌仍在你手里。谁收到，谁按新分值或倍数计分。</p>
     <table><thead><tr><th>特殊牌</th><th>没卖</th><th>普通卖</th><th>天 / 地</th></tr></thead>
     <tbody>{[["♠Q 猪","−100","−200","−400"],["♦J 羊","+100","+200","+400"],["♣10 变压器","×2","×4","×8"],["♥A 全部红桃","×1","×2","×4"]].map(line=><tr key={line[0]}>{line.map((t,i)=><td key={t}>{i===0?<><Mark c={t.split(" ")[0]}/> {t.split(" ")[1]}</>:t}</td>)}</tr>)}</tbody></table>
-    <p><span className="chip" data-tier="天">天牌</span> 是你拿到的第一张牌，<span className="chip" data-tier="地">地牌</span> 是最后一张。拿到特殊牌时，分别有 {saleSeconds.天} 秒和 {saleSeconds.地} 秒决定。直接点「卖出」或「不卖」，超时算不卖。</p>
+    <p><span className="chip" data-tier="天">天牌</span> 是你拿到的第一张牌，<span className="chip" data-tier="地">地牌</span> 是最后一张。两个阶段各有 {saleSeconds.天} 秒，超时算不卖。有牌的人都选好后立即继续。全桌没有可卖的牌时，倒计时到 3 秒就跳过。</p>
     <p><b>普通卖牌</b>　点亮边的手牌，可多选，再点取消。点「确认卖牌」提交，点「不卖」放弃已选牌。{saleSeconds.卖} 秒后自动提交已选的牌。</p>
     <p><b>强制卖牌</b>　每张牌只能卖一次。每个阶段结束时，若已卖出三张，第四张自动按普通卖牌计算。</p>
     <h3>轮到你，哪张牌能出？</h3>
@@ -483,7 +484,7 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
     <PresenceNotice s={s}/>
     <div className="field">
       <div className="stamp"><span>第 {g.round} 局</span> <span>{g.count+1} / 13 轮</span></div>
-      {g.phase==="出牌"&&!bots[g.turn]&&(!s.presence||s.presence[g.turn]==="online")&&<TurnClock deadline={g.deadline} key={g.deadline}/>}
+      {g.phase==="出牌"&&!bots[g.turn]&&(!s.presence||s.presence[g.turn]==="online")&&<TurnClock deadline={g.deadline} mine={mine} key={g.deadline}/>}
       {seats.map(i=>{
         const pos=dirs[(i-me+4)%4];
         const status=s.presence?.[i];
@@ -502,9 +503,9 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
         </div>;
       })}
       <div className="arena">{timed?<div className="auction">
-        <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":!available.length?"等待其他玩家":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌 · ×4"}</h2>
+        <h2 data-tier={g.phase}>{g.phase==="发牌"?"正在发牌":g.phase==="卖"?"普通卖牌 · ×2":g.phase+"牌阶段 · ×4"}</h2>
         {selling&&<><div className="clock"><progress max={duration} value={left}/> {Math.ceil(left/1000)} 秒</div>
-        <p>{!available.length?"已自动跳过":g.ready[me]?(pending.length?"已确认卖出":"已确认不卖"):available.map(c=><Mark key={c} c={c}/>)}</p>
+        <p>{!available.length?"你没有可卖的牌":g.ready[me]?(pending.length?"已确认卖出":"已确认不卖"):available.map(c=><Mark key={c} c={c}/>)}</p>
 </>}
       </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{suit?<span className={"lead-suit"+(red(suit)?" red":"")} role="img" aria-label={"本轮花色为"+suitNames[suit]}>{suit}</span>:<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
     </div>
@@ -535,7 +536,7 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
         </div>
         <small>{quickSale?"超时默认不卖":pending.length?<>已选 {pending.map(c=><Mark key={c} c={c}/>)}，再点取消</>:available.length>1?"点选亮边手牌，可多选":"点选亮边手牌"}</small>
       </>}
-      {timed&&!canSell&&<span>{g.phase==="发牌"?"每人 13 张":available.length?"等待公布":null}</span>}
+      {timed&&!canSell&&<span>{g.phase==="发牌"?"每人 13 张":"等待公布"}</span>}
     </div>
     <div className="hand" aria-label="我的手牌">
       {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{

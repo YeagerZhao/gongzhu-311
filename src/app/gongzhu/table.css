@@ -146,7 +146,15 @@
 .gz .field .player.top{grid-row:1}
 .gz .turn-clock{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid #edcf8588;border-radius:20px;background:#062e2a;color:var(--gold);font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .gz .field>.turn-clock{position:absolute;right:2%;top:0}
-.gz .turn-clock.urgent{background:#932533;border-color:#ffcab0;color:#fff4de;box-shadow:0 0 10px #ee643b66}
+.gz .field>.my-turn{flex-wrap:wrap;justify-content:center;gap:3px 5px;z-index:2;padding:6px 14px;border:2px solid #ffedba;border-radius:14px 5px;background:linear-gradient(145deg,#fff0b8,#f5b956);color:#47270c;box-shadow:0 3px #915029,0 0 20px #ffc85066;animation:turn-in .38s ease-out}
+.gz .my-turn strong{font-size:clamp(16px,1.45vw,21px);letter-spacing:.08em;line-height:1.3}
+.gz .field:has(.my-turn) .player.self{outline:2px solid #ffe5a6;outline-offset:2px;box-shadow:0 0 24px #ffc45072}
+@keyframes turn-in{from{transform:translateY(-6px) scale(.93);opacity:.4}65%{transform:scale(1.06)}}
+@media(max-width:760px),(max-height:600px){
+ .gz .field>.my-turn{width:24%;max-width:100px;min-width:70px;gap:0 3px;padding:3px 1px;font-size:11px}
+ .gz .my-turn strong{width:100%;font-size:14px;letter-spacing:.02em}
+}
+.gz .field>.turn-clock.urgent{background:#932533;border-color:#ffcab0;color:#fff4de;box-shadow:0 0 10px #ee643b66}
 .gz .clock-notice{position:sticky;top:0;background:#103e39;padding:4px 0 8px;color:#ffe2a7}
 .gz .autoplay{position:absolute;top:-6px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 4px;background:#813127;border-radius:4px;font-size:11px}
 @media(max-width:760px),(max-height:600px){.gz .turn-clock{font-size:12px;padding:3px 6px;gap:3px}.gz .turn-clock svg{width:13px}}

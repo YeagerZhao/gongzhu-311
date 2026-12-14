@@ -56,7 +56,7 @@ test("practice skips idle clocks and resolves bot sales at the right tier",t=>{
   assert.equal(g.deadline,121900);
 });
 
-test("practice offers 5s heaven and 10s earth choices, passes, and the forced fourth sale",t=>{
+test("practice offers 5s heaven and 5s earth choices, passes, and the forced fourth sale",t=>{
   t.mock.method(Math,"random",()=>0.1);
   const g=deal(undefined,0);
   g.hands=[["♦J","♠3","♥A"],["♠Q","♣5","♥5"],["♠4","♠5","♣10"],["♣4","♥6","♦5"]];
@@ -68,7 +68,7 @@ test("practice offers 5s heaven and 10s earth choices, passes, and the forced fo
   assert.equal(g.sales["♦J"],undefined);
   advance(g,1850);preparePracticeSale(g,1850);
   assert.equal(g.phase,"地");
-  assert.equal(g.deadline,11850);
+  assert.equal(g.deadline,6850);
   assert.ok(move(g,0,{action:"sell",card:"♥A"},2000,true));
   assert.equal(g.sales["♥A"].factor,4);
   assert.equal(g.sales["♦J"].type,"强");
@@ -79,8 +79,9 @@ test("practice waits for the last human card before resolving simultaneous sales
   t.mock.method(Math,"random",()=>0.1);
   for(const action of ["sell","pass","timeout"]){
     const g=deal(undefined,0);
-    g.phase="地";
+    g.phase="卖";
     g.hands=[["♠Q","♠2"],["♥A","♣3"],["♦J","♣4"],["♣10","♣5"]];
+    g.deadline=15100;
     preparePracticeSale(g,100);
     assert.equal(g.phase,"卖");
     assert.equal(g.deadline,15100);
@@ -114,6 +115,18 @@ test("practice bots can pass, reconsider in a later phase and choose cards indep
   assert.deepEqual(Object.keys(g.sales),["♠Q","♥A"]);
 });
 
+test("empty phases leave at three seconds on the five-second clock",()=>{
+  const g=deal(undefined,0);
+  g.hands=[["♠2","♦J","♦2"],["♠3","♥A","♦3"],["♣3","♠Q","♦4"],["♥3","♣10","♦5"]];
+  for(const phase of ["天","地"]){
+    preparePracticeSale(g,g.deadline-5000);
+    advance(g,g.deadline-3001);
+    assert.equal(g.phase,phase);
+    advance(g,g.deadline-3000);
+    assert.equal(g.phase,phase==="天"?"发牌":"卖");
+    if(phase==="天")advance(g,g.deadline);
+  }
+});
 test("120s timeout plays one legal card using the bot strategy and resets for the next turn",()=>{
   const g=deal();
   g.phase="卖";g.turn=0;
@@ -151,7 +164,7 @@ test("protect first lead but allow lone suit and unrelated discard",()=>{
 test("private first cards, simultaneous clocks and forced fourth hidden until dealt",()=>{
   const g=deal();
   g.hands=[["♠Q"],["♦J"],["♣10"],[...ranks.slice(0,12).map(r=>"♥"+r),"♥A"]];
-  for(const i of [0,1,2]) assert.ok(move(g,i,{action:"sell",card:special[i]}));
+  for(const i of [0,1]) assert.ok(move(g,i,{action:"sell",card:special[i]}));
   const v=view(g,3);
   assert.deepEqual(v.hands,[[""],[""],[""],["♥2"]]);
   assert.equal(v.turn,-1);
@@ -160,7 +173,7 @@ test("private first cards, simultaneous clocks and forced fourth hidden until de
   assert.deepEqual(v.ready,[false,false,false,false]);
   assert.deepEqual(v.pending.flat(),[]);
   advance(g,g.deadline-1);assert.equal(g.phase,"天");
-  advance(g,g.deadline);assert.equal(g.phase,"发牌");
+  assert.ok(move(g,2,{action:"sell",card:special[2]},g.deadline-1));assert.equal(g.phase,"发牌");
   assert.equal(view(g,2).sales["♥A"],undefined);
   advance(g,g.deadline);assert.equal(g.phase,"地");
   assert.equal(g.sales["♥A"].factor,2);
@@ -169,10 +182,10 @@ test("private first cards, simultaneous clocks and forced fourth hidden until de
 });
 test("earth and regular sales, multiple cards by same seller",()=>{
   const g=deal();
-  g.hands[0]=["♠Q","♦J","♣10","♥A"];
+  g.hands=[["♠Q","♦J","♣10","♥A"],["♥3"],["♦2"],["♠8"]];
   advance(g,g.deadline);advance(g,g.deadline);
   assert.deepEqual(options(g,0),["♥A"]);
-  move(g,0,{action:"sell",card:"♥A"});advance(g,g.deadline);
+  move(g,0,{action:"sell",card:"♥A"});assert.equal(g.phase,"卖");
   for(const card of ["♠Q","♣10"]) move(g,0,{action:"sell",card});
   for(const i of seats) move(g,i,{action:"ready"});
   assert.equal(g.phase,"出牌");
