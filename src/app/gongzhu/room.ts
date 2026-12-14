@@ -21,6 +21,9 @@ export type Snapshot = {
 export const icons=["皇冠猪","小羊","闪电","红心","魔方","小猫","桃子","锅铲子"];
 const animals=["小猪","小羊","小鹿","小熊"];
 
+export function hasOnlineFriend(s:Snapshot){
+  return s.names.some((n,i)=>n&&i!==s.me&&s.presence?.[i]==="online");
+}
 type Update=(s:Snapshot)=>void;
 function practice(name:string,avatar:number,update:Update){
   let g=deal(),stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
@@ -40,7 +43,7 @@ function practice(name:string,avatar:number,update:Update){
   }
   function stop(){stopped=true;clearTimeout(timer)}
   schedule();
-  return {stop,quit:stop,refresh(){},kick(){},start(){if(g.over){g=deal();schedule()}},send(m:Move){
+  return {stop,quit:stop,refresh(){},kick(){},profile(){},start(){if(g.over){g=deal();schedule()}},send(m:Move){
     if(stopped||g.over)return;
     if(g.phase==="出牌"&&Date.now()>=g.deadline){advance(g);schedule();return}
     if(move(g,0,m,Date.now(),true))schedule();
@@ -74,7 +77,9 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
   function quit(){
     if(!stopped){
       post({type:"quit"});
-      if(!last?.game||last.game.over)forget();
+      if(!last?.game){
+        if(!last||last.me!==last.host||hasOnlineFriend(last))forget();
+      }else if(last.game.over)forget();
       stop();
     }
   }
@@ -95,7 +100,7 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
       pulse=setInterval(()=>{
         if(ws.readyState===WebSocket.OPEN){
           ws.send("pulse");
-          if(last?.game)persist();
+          persist();
         }
       },4000);
     };
@@ -108,12 +113,10 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
       revision=stamp;
       s.link=code?location.origin+location.pathname+"#"+code:"";
       s.expires=Date.now()+ttl;
-      if(s.game){
-        s.game.deadline=Date.now()+remaining;
-        if(token){
-          seat={token,invite,name:s.names[s.me],saved:Date.now()};
-          persist();
-        }
+      if(s.game)s.game.deadline=Date.now()+remaining;
+      if(token){
+        seat={token,invite:code||invite,name:s.names[s.me],saved:Date.now()};
+        persist();
       }
       last=s;
       update(s);
@@ -142,5 +145,6 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
   }
   try{connect()}catch{fail("无法启动联机，请检查网络。")}
   return {stop,quit,start(){post({type:"start"})},kick(i:number,expected:string){post({type:"kick",seat:i,name:expected})},
+    profile(name:string,avatar:number){post({type:"profile",name,avatar})},
     refresh(){post({type:"renew"})},send(m:Move){post(m)}};
 }

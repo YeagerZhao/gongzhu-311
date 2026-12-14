@@ -17,6 +17,84 @@ function start(t){
   table.action(host.player,{type:"start",revision:table.rev});
   return {table,host,friend,third};
 }
+function lobby(t){
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:1800000000000});
+  const host=socket(),guest=socket();
+  const table=new Table(host,{name:"host"});
+  t.after(()=>{if(rooms.has(table.code))table.close()});
+  table.add(guest,{name:"guest"});
+  return {host,guest,table};
+}
+test("lobby resume keeps the invitation, own profile and ready state",t=>{
+  const {table,host,guest}=lobby(t);
+  const {code,token}=host.last;
+  table.action(guest.player,{action:"ready",revision:0});
+  table.action(guest.player,{type:"profile",seat:0,name:" 喵 ",avatar:5});
+  table.action(guest.player,{type:"profile",name:"wrong",avatar:8});
+  table.action(guest.player,{type:"profile",name:" ",avatar:3});
+  assert.deepEqual(host.last.names,["host","喵","",""]);
+  assert.equal(host.last.avatars[1],5);
+  assert.equal(host.last.prepared[1],true);
+  table.leave(host.player);
+  assert.equal(guest.last.presence[0],"away");
+  t.mock.timers.tick(TAKEOVER-1);
+  const back=socket();
+  enter(back,{version:2,type:"resume",token});
+  t.mock.timers.tick(RESERVE);
+  assert.equal(back.last.code,code);
+  assert.equal(back.last.host,0);
+  assert.equal(back.last.prepared[1],true);
+  table.action(back.player,{type:"start",revision:0});
+  const before=guest.last.game.deadline;
+  table.action(back.player,{type:"profile",name:"新名",avatar:7});
+  assert.equal(guest.last.names[0],"新名");
+  assert.equal(guest.last.game.deadline,before);
+});
+test("lobby handover follows online join order and supports a host outside seat zero",t=>{
+  const {table,host,guest}=lobby(t);
+  const {code,token}=host.last;
+  const third=socket();
+  table.add(third,{name:"third"});
+  table.leave(guest.player);
+  table.leave(host.player);
+  t.mock.timers.tick(TAKEOVER-1);
+  assert.equal(third.last.host,0);
+  t.mock.timers.tick(1);
+  assert.equal(third.last.host,2);
+  const back=socket();
+  enter(back,{type:"resume",version:2,token});
+  assert.equal(back.last.host,2);
+  assert.equal(back.last.prepared[0],false);
+  table.leave(back.player,true);
+  table.action(third.player,{type:"kick",seat:1,name:"guest"});
+  assert.notEqual(table.code,code);
+  const next=socket();
+  enter(next,{version:2,type:"join",code:table.code});
+  assert.equal(next.last.me,0);
+  assert.equal(next.last.prepared[0],false);
+  table.action(next.player,{action:"ready",revision:0});
+  table.action(third.player,{type:"start",revision:0});
+  assert.ok(next.last.game);
+  assert.equal(next.last.host,2);
+});
+test("explicit lobby exit passes the room immediately, empty rooms expire",t=>{
+  const {table,host,guest}=lobby(t);
+  const code=table.code;
+  table.leave(host.player,true);
+  assert.equal(guest.last.host,1);
+  assert.equal(guest.last.code,code);
+  assert.equal(guest.last.names[0],"");
+  table.leave(guest.player,true);
+  t.mock.timers.tick(RESERVE-1);
+  const friend=socket();
+  enter(friend,{version:2,type:"join",code});
+  assert.equal(friend.last.me,friend.last.host);
+  table.leave(friend.player);
+  t.mock.timers.tick(RESERVE);
+  assert.ok(!rooms.has(code));
+  assert.ok(!tickets.has(friend.last.token));
+});
+
 test("ordinary sales skip empty seats, respect other choices and pass atomically",t=>{
   const {table,host,friend,third}=start(t);
   const g=table.game;

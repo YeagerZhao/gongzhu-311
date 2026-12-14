@@ -38,15 +38,46 @@ export class Table {
     const name=typeof hello.name==="string"?hello.name.trim().slice(0,8):"";
     const avatar=Number.isInteger(hello.avatar)&&hello.avatar>=0&&hello.avatar<8?hello.avatar:i;
     const p={table:this,ws,i,name:name||["小猪","小羊","小鹿","小熊"][i],avatar,
-      token:randomBytes(24).toString("base64url"),order:this.sequence++,ready:i===0};
+      token:randomBytes(24).toString("base64url"),order:this.sequence++,ready:i===this.host};
     this.players[i]=p;
     ws.player=p;
     tickets.set(p.token,p);
+    this.lobby();
+  }
+  firstOnline(){
+    return this.players.filter(p=>p?.ws).sort((a,b)=>a.order-b.order)[0];
+  }
+  lobby(){
+    if(this.game)return;
+    if(!this.players.some(Boolean))return this.close();
+    const host=this.players[this.host];
+    if(!host||host.relinquished||(host.offline&&Date.now()-host.offline>=TAKEOVER)){
+      const next=this.firstOnline();
+      if(next){
+        if(host?.relinquished)this.clear(host);
+        else if(host)host.ready=false;
+        this.host=next.i;
+        next.ready=true;
+      }else if(!host)this.host=-1;
+    }
     this.publish();
+  }
+  leaveLobby(p,explicit){
+    if(explicit&&p.i!==this.host)this.clear(p);
+    else{
+      p.offline=Date.now();
+      p.relinquished=explicit;
+      if(p.i===this.host)p.autoTimer=setTimeout(()=>this.lobby(),TAKEOVER);
+      p.expiry=setTimeout(()=>{
+        this.clear(p);
+        this.lobby();
+      },RESERVE);
+    }
+    this.lobby();
   }
   // Offline reservations remain bound to the original seat, never to a nickname or invite.
   resume(ws,p){
-    if(!this.game||(p.offline&&Date.now()-p.offline>=RESERVE))return ws.close(4001);
+    if(p.offline&&Date.now()-p.offline>=RESERVE)return ws.close(4001);
     if(p.ws){p.ws.player=null;p.ws.close(4009)}
     clearTimeout(p.autoTimer);
     clearTimeout(p.expiry);
@@ -55,7 +86,9 @@ export class Table {
     p.offline=0;
     p.proxy=false;
     p.transferred=false;
+    p.relinquished=false;
     const g=this.game;
+    if(!g)return this.lobby();
     if(g.phase==="出牌"&&g.turn===p.i)g.deadline=Math.max(g.deadline,Date.now()+10000);
     this.schedule();
   }
@@ -79,15 +112,14 @@ export class Table {
     const ws=p.ws;
     ws.player=null;
     p.ws=null;
-    if(!this.game||(this.game.over&&explicit)){
+    if(!this.game)this.leaveLobby(p,explicit);
+    else if(this.game.over&&explicit){
       if(p.i===this.host)this.close();
       else{
-        if(this.game){
-          this.blocked=true;
-          tickets.delete(p.token);
-          p.gone=true;
-          p.ready=false;
-        }else this.clear(p);
+        this.blocked=true;
+        tickets.delete(p.token);
+        p.gone=true;
+        p.ready=false;
         this.publish();
       }
     }else{
@@ -109,7 +141,7 @@ export class Table {
   transfer(now=Date.now()){
     const previous=this.players[this.host];
     if(!this.game?.over||!previous?.offline||now-previous.offline<TAKEOVER)return;
-    const next=this.players.filter(p=>p?.ws).sort((a,b)=>a.order-b.order)[0];
+    const next=this.firstOnline();
     if(!next)return;
     previous.transferred=true;
     this.host=next.i;
@@ -130,7 +162,7 @@ export class Table {
     for(const p of this.players){
       if(!p?.ws||(only!==undefined&&p.i!==only))continue;
       send(p.ws,{type:"state",state:{...base,me:p.i,code:p.i===this.host?this.code:"",
-        token:g?p.token:undefined,game:g?view(g,p.i):null}});
+        token:p.token,game:g?view(g,p.i):null}});
     }
   }
   bot(i){return !this.players[i]||this.players[i].proxy}
@@ -166,6 +198,13 @@ export class Table {
   }
   action(p,m){
     const g=this.game,owner=this.host===p.i;
+    if(m.type==="profile"){
+      const name=typeof m.name==="string"?m.name.trim():"";
+      if(!name||name.length>8||!Number.isInteger(m.avatar)||m.avatar<0||m.avatar>=8)return;
+      p.name=name;
+      p.avatar=m.avatar;
+      return this.publish();
+    }
     if(m.type==="quit")return this.leave(p,true);
     if(owner&&!g&&m.type==="renew"&&Date.now()>=this.expires){
       this.renew();return this.publish();
@@ -174,7 +213,7 @@ export class Table {
       const target=this.players[m.seat];
       if(!target||target===p||m.name!==target.name)return;
       this.clear(target);
-      target.ws.close(4003);
+      target.ws?.close(4003);
       this.renew();return this.publish();
     }
     if(m.revision!==this.rev)return;

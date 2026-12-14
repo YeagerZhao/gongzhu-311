@@ -483,3 +483,50 @@
  .gz .player .seal{width:23px;height:23px}
 }
 @media(prefers-reduced-motion:reduce){.gz *{animation:none!important;transition:none!important}}
+
+/* The edit control sits above the seat's score-drawer button. */
+.gz .edit-avatar,.gz .chairs .edit-avatar{
+  display:block;position:relative;z-index:1;min-height:0;padding:0;border:0;
+  border-radius:50%;box-shadow:none;background:none;line-height:1
+}
+.gz .chairs .edit-avatar{margin:0 auto 8px}
+.gz .chairs .edit-avatar:before{content:none}
+.gz .edit-avatar .seal{display:block;margin:0;pointer-events:none}
+.gz .edit-avatar>svg:last-child{
+  position:absolute;right:-2px;bottom:-1px;width:19px;height:19px;border-radius:50%;
+  color:#422815;background:#ffdb8e;padding:3px;border:1px solid #543415;box-shadow:0 2px 4px #041e1e
+}
+.gz .player .edit-avatar{grid-row:2/5;grid-column:1;align-self:center}
+.gz .player .edit-avatar>svg:last-child{width:15px;height:15px;padding:2px;right:-3px;bottom:-2px}
+.gz .waiting-help{font-size:13px;line-height:1.8;margin:12px auto 0}
+.gz .waiting .actions{width:100%}
+.gz .waiting .actions button{font-size:clamp(13px,4.2vw,16px);letter-spacing:0}
+.gz .waiting .actions button.primary{flex:1.15}
+.gz :is(.edit-avatar,.avatars button){-webkit-tap-highlight-color:transparent}
+@media(max-height:760px) and (orientation:portrait){
+ .gz .waiting .ornament{margin:5px auto}
+ .gz .waiting p{margin:6px auto 10px}
+ .gz .waiting-help{font-size:12px;line-height:1.45}
+ .gz .chairs{margin-bottom:9px}
+ .gz .chairs>span{padding:7px 3px}
+ .gz .chairs .seal,.gz .empty-seat{width:44px;height:44px}
+ .gz .validity{margin:6px auto;font-size:12px}
+ .gz .waiting .actions{margin:8px auto}
+}
+.gz dialog.profile{width:min(92vw,370px);text-align:center;padding:22px 18px}
+.gz .profile .close{position:absolute;right:10px;top:10px}
+.gz .profile h2{font-size:22px;margin:0 30px 18px}
+.gz .profile .avatars{grid-template-columns:repeat(4,auto);max-width:244px;margin:14px auto 18px;gap:9px}
+.gz .profile .avatars .seal{width:clamp(32px,11vw,42px);height:auto;display:block}
+.gz .profile label{display:block;font-size:14px;color:var(--gold)}
+.gz .profile input{display:block;margin-top:6px;font-size:16px;color:var(--ivory)}
+.gz .profile .actions{margin:18px auto 4px;width:100%}
+@media(orientation:landscape) and (max-height:600px){
+ .gz .chairs .edit-avatar .seal,.gz .player .edit-avatar .seal{width:31px;height:31px}
+ .gz .player:has(.edit-avatar){grid-template-columns:auto minmax(0,1fr)}
+ .gz dialog.profile{width:min(94vw,482px);padding:12px 18px;max-height:96dvh}
+ .gz .profile h2{margin-bottom:5px}
+ .gz .profile .avatars{grid-template-columns:repeat(8,auto);max-width:100%;margin:7px auto;gap:3px}
+ .gz .profile .avatars .seal{width:clamp(24px,6vw,36px)}
+ .gz .profile .actions{margin-top:9px}
+}
