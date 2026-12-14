@@ -1,9 +1,9 @@
-import { useState, useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
+import { useCallback,useState, useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
 import type { Snapshot, SocialFeed, Reaction, Line } from "./room";
 import { Pig, Gift, moods, props } from "./Stickers";
 import "./social.css";
 
-type Options={s:Snapshot;feed:SocialFeed;target:number|null;react:(i:number|null)=>void;edit:()=>void;Seal:ComponentType<{seat:number}>};
+type Options={swap:(i:number)=>void;s:Snapshot;feed:SocialFeed;target:number|null;react:(i:number|null)=>void;edit:()=>void;Seal:ComponentType<{seat:number}>};
 type Event=Reaction & {key:number;at:number;until:number;back?:number;quiet?:boolean};
 type Point={left:number;top:number};
 const face=(i:number)=>document.querySelector<HTMLElement>('.gz .social-face[data-seat="'+i+'"]');
@@ -80,8 +80,8 @@ function GiftFlight({event:e}:{event:Event}){
 function Floating({seat,kind,children}:{seat:number;kind:string;children:React.ReactNode}){
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
-    const el=ref.current!,button=face(seat),seatBox=button?.closest(".player,.chairs>span");
-    if(!button||!seatBox)return;
+    const el=ref.current!,button=face(seat),seatBox=button?.closest(".player,.chairs>span,.skill-people button");
+    if(!button||!seatBox){el.style.visibility="hidden";return}
     const place=()=>{
       const r=seatBox.getBoundingClientRect(),a=center(button.getBoundingClientRect());
       const pinned=kind.includes("on-face");
@@ -95,7 +95,7 @@ function Floating({seat,kind,children}:{seat:number;kind:string;children:React.R
         seatBox.classList.contains("self")?[left,above,right,below]:[above,below,right,left];
       // In short landscape layouts there may only be room diagonally beside a seat.
       locations.push([left[0],above[1]],[right[0],above[1]],[left[0],below[1]],[right[0],below[1]]);
-      const avoid=Array.from(document.querySelectorAll(".chairs>span,.player,.player .sold,.player .collected,.played,.lead-suit,.my-turn,.auction,.stamp,.controls,.hand,.gz header,.chat-dock,.my-pile"))
+      const avoid=Array.from(document.querySelectorAll(".chairs>span,.skill-step,.skill-people button,.player,.player .sold,.player .collected,.played,.lead-suit,.my-turn,.auction,.stamp,.controls,.hand,.gz header,.chat-dock,.my-pile"))
         .map(n=>n.getBoundingClientRect());
       let best=Infinity;
       for(const [px,py] of locations){
@@ -134,7 +134,7 @@ function useRemaining(deadline:number){
 function setting(key:string){
   try{return localStorage.getItem("gz."+key)!=="off"}catch{return true}
 }
-export function Social({s,feed,target,react,edit,Seal}:Options){
+export function Social({s,swap,feed,target,react,edit,Seal}:Options){
   const g=s.game,me=s.me,mine=target===me,settling=g?.phase==="结算";
   const seats=g?"":s.members?.join(",");
   const [open,toggle]=useState(false),[draft,write]=useState("");
@@ -144,13 +144,19 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
   const [effects,draw]=useState<Event[]>([]);
   const [showFx,fx]=useState(()=>setting("fx")),[showText,show]=useState(()=>setting("text"));
   useLayoutEffect(()=>{chat([]);draw([]);react(null)},[seats,react]);
+  useLayoutEffect(()=>{if(["技能","强制卖","续局"].includes(g?.phase??"")){toggle(false);react(null)}},[g?.phase,react]);
   const panel=useRef<HTMLDivElement>(null),log=useRef<HTMLDivElement>(null),launcher=useRef<HTMLDivElement>(null);
+  const drag=useRef<{dx:number;dy:number}|null>(null),position=useRef<Point|null>(null);
+  function locate(el:HTMLDivElement,x:number,y:number){
+    el.style.left=clamp(x,innerWidth-el.offsetWidth)+"px";
+    el.style.top=clamp(y,innerHeight-el.offsetHeight)+"px";
+  }
   const input=useRef<HTMLInputElement>(null),seq=useRef(0),stick=useRef(true);
   const mute=useRemaining(data.mute),wait=useRemaining(data.wait);
   const mineLine=(line:Line)=>line.member===undefined?line.from===me:line.member===s.members?.[me];
   const count=Array.from(draft).length;
   function openChat(){badge(0);stick.current=true;react(null);toggle(true)}
-  function close(){toggle(false);react(null)}
+  const close=useCallback(()=>{toggle(false);react(null)},[react]);
   function preference(key:string,on:boolean){
     try{localStorage.setItem("gz."+key,on?"on":"off")}catch{/* session only */}
     if(key==="fx"){fx(on);draw([])}else{show(on);chat([])}
@@ -189,12 +195,12 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
   },[settling,g?.over,react]);
   useLayoutEffect(()=>{
     const el=launcher.current;
-    if(!el||!g)return;
+    if(!el)return;
     const place=()=>{
       const r=document.querySelector(".gz .field")?.getBoundingClientRect();
       el.style.left=(r?Math.max(10,r.left+r.width*.027):14)+"px";
       const controls=el.querySelector(".quick-input")?.getClientRects().length?document.querySelector(".gz .controls")?.getBoundingClientRect():null;
-      el.style.top=(r?(controls?.bottom??r.bottom)-el.offsetHeight-5:innerHeight-64)+"px";
+      el.style.top=(r?(controls?.bottom??r.bottom)-el.offsetHeight-5:innerHeight-el.offsetHeight-20)+"px";
     };
     place();
     const ro=new ResizeObserver(place);
@@ -208,15 +214,26 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
     if(!el)return;
     const place=()=>{
       if(open){
+        if(matchMedia("(min-width:900px) and (min-height:601px) and (orientation:landscape)").matches){
+          const area=document.querySelector(".gz .player.left")?.getBoundingClientRect();
+          const hand=document.querySelector(".gz .hand")?.getBoundingClientRect();
+          const y=hand?hand.top-18:innerHeight-20;
+          const gap=area?y-area.bottom-10:innerHeight-90;
+          el.style.bottom="auto";
+          el.style.maxHeight=Math.max(204,gap)+"px";
+          locate(el,position.current?.left??18,position.current?.top??(y-el.offsetHeight));
+          return;
+        }
+        el.style.removeProperty("left");el.style.removeProperty("top");
         const v=window.visualViewport;
         el.style.bottom=Math.max(0,innerHeight-(v?.height??innerHeight)-(v?.offsetTop??0))+"px";
         el.style.maxHeight=Math.max(152,(v?.height??innerHeight)-16)+"px";
       }else if(target!==null){
         const anchor=face(target)?.getBoundingClientRect();
-        if(!anchor)return;
+        if(!anchor){react(null);return}
         const w=el.offsetWidth,h=el.offsetHeight;
         const center=anchor.left+anchor.width/2;
-        const beside=!!g&&target===me&&innerWidth>=960;
+        const beside=!!g?.phase&&target===me&&innerWidth>=960;
         const left=beside?anchor.left-w-115:center-w/2;
         el.style.left=clamp(left,innerWidth-w)+"px";
         el.style.top=clamp(beside?anchor.bottom-h:anchor.top>h+28?anchor.top-h-12:anchor.bottom+12,innerHeight-h)+"px";
@@ -236,7 +253,7 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
       window.removeEventListener("resize",place);window.visualViewport?.removeEventListener("resize",place);
       window.visualViewport?.removeEventListener("scroll",place);
     };
-  },[open,target,me,g?.phase]);
+  },[open,target,me,g?.phase,react,close]);
   useLayoutEffect(()=>{
     const el=log.current;
     if(el&&stick.current)el.scrollTop=el.scrollHeight;
@@ -253,7 +270,7 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
     feed.post({type:"chat",text:draft});stick.current=true;write("");input.current?.focus({preventScroll:true});
   }}>
     <input ref={input} onFocus={()=>{react(null);badge(0)}} aria-label="聊天内容" autoComplete="off" value={draft} disabled={!!mute}
-      placeholder={mute?"禁言中，剩余 "+mute+" 秒":s.presence?"和牌友聊聊…":"仅自己可见…"}
+      placeholder={mute?"禁言中，剩余 "+mute+" 秒":"和牌友聊聊…"}
       onKeyDown={e=>{if(e.key==="Enter"&&e.nativeEvent.isComposing)e.preventDefault()}}
       onChange={e=>write(Array.from(e.target.value).slice(0,300).join(""))}/>
     {quick&&count>250&&<small>{count}/300</small>}
@@ -262,16 +279,15 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
     </button>
   </form>;
   return <>
-    <div ref={launcher} className={"chat-dock"+(!g?" waiting-chat":settling?"":" at-table")}>
-    {!!g&&!open&&!settling&&!!data.lines.length&&<button className="chat-preview" aria-label="展开聊天记录" onClick={openChat}>
+    <div ref={launcher} className={"chat-dock"+(settling?"":" at-table")}>
+    {!open&&!settling&&!!data.lines.length&&<button className="chat-preview" aria-label="展开聊天记录" onClick={openChat}>
       {data.lines.slice(-3).map(line=><span key={line.id}><b>{mineLine(line)?"我":line.name}</b><span>{line.text}</span></span>)}
     </button>}
-    {!g&&<button className="chat-toggle" aria-label="发表情" onClick={()=>{toggle(false);react(target===me?null:me)}}><Pig item={0}/>表情</button>}
     <button className="chat-toggle" aria-label="牌桌聊天" aria-expanded={open} onClick={()=>open?close():openChat()}>
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4H27Q30 4 30 9V20Q30 25 25 25H15L7 30V25Q2 25 2 20V9Q2 4 5 4Z" fill="currentColor"/><path d="M9 15h.1m6.9 0h.1m6.9 0h.1" stroke="#103f37" strokeWidth="4" strokeLinecap="round"/></svg>
       <span>聊天</span>{unread>0&&<b>{unread>99?"99+":unread}</b>}
     </button>
-    {!!g&&!open&&!settling&&composer(true)}
+    {!open&&!settling&&composer(true)}
     </div>
     {!settling&&<>
       {!open&&showText&&bubbles.map(line=><Floating key={line.id} seat={line.from} kind="chat-bubble"><button onClick={openChat}>{line.text}</button></Floating>)}
@@ -280,13 +296,26 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
         <GiftFlight key={e.key} event={e}/>)}
     </>}
     {open?<div ref={panel} className="chat-sheet" role="dialog" aria-label="牌桌聊天">
-      <div className="chat-head"><b>{s.presence?"牌桌聊天":"单人聊天"}</b>
+      <div className="chat-head drag-chat" title="拖动聊天窗口"
+        onPointerDown={e=>{
+          const el=panel.current;
+          if(!el||e.button!==0||(e.target as HTMLElement).closest("button")||getComputedStyle(e.currentTarget).cursor!=="grab")return;
+          drag.current={dx:e.clientX-el.offsetLeft,dy:e.clientY-el.offsetTop};
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={e=>{
+          const d=drag.current,el=panel.current;
+          if(!d||!el||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+          locate(el,e.clientX-d.dx,e.clientY-d.dy);
+          position.current={left:el.offsetLeft,top:el.offsetTop};
+        }} onLostPointerCapture={()=>{drag.current=null}}>
+        <b>牌桌聊天</b>
         {g?.phase==="出牌"&&g.turn===me&&<button onClick={close}>我的回合 · {Math.max(0,Math.ceil((g.deadline-secs)/1000))} 秒</button>}
         <button aria-label="收起聊天" onClick={close}>×</button></div>
       <div className="chat-log" role="log" ref={log} onScroll={e=>{
         const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<42;
       }}>
-        {!data.lines.length&&<div className="chat-empty">{s.presence?"和牌友打个招呼吧":"仅自己可见，电脑不会回复"}<small>消息保留到本场结束</small></div>}
+        {!data.lines.length&&<div className="chat-empty">和牌友打个招呼吧<small>消息保留到本场结束</small></div>}
         {data.lines.map((line,i)=><div key={line.id}>
           {line.round!==data.lines[i-1]?.round&&<small className="chat-round">{line.round?`第 ${line.round} 局`:"等待室"}</small>}
           <div className={"chat-line"+(mineLine(line)?" own":"")}><Seal seat={line.avatar}/>
@@ -306,9 +335,10 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
         <button aria-label="关闭互动" onClick={close}>×</button>
       </div>
       <div className="reaction-grid">{(mine?moods:props).map((name,item)=><button key={name} title={name} aria-label={name} disabled={!!wait}
-        onClick={()=>feed.post({type:"effect",to:target,item})}>
+        onClick={()=>{feed.post({type:"effect",to:target,item});close()}}>
         {mine?<Pig item={item}/>:<><Gift item={item}/><span>{name}</span></>}
       </button>)}</div>
+      {!g&&!mine&&<button className="profile-link" onClick={()=>{swap(target);close()}}>{s.offered===s.members?.[target]?"取消换座邀请":"邀请换座"}</button>}
       {mine&&<button className="profile-link" onClick={()=>{close();edit()}}>修改昵称和头像</button>}
     </div>:null}
   </>;

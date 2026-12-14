@@ -1,5 +1,5 @@
 import { randomInt, randomBytes } from "node:crypto";
-import { advance, finishQuickSale, nextDeadline, botCard, botSale, deal, move, options, seats, view } from "../src/app/gongzhu/game.ts";
+import { botKit, enchantedDeal, prepareSkills, starter, validLoadout, advance, finishQuickSale, nextDeadline, botCard, botSale, deal, move, options, seats, view } from "../src/app/gongzhu/game.ts";
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const MAX_ROOMS=5, TAKEOVER=30000, HOST_HANDOVER=120000, RESERVE=600000, TTL=5*3600000;
@@ -22,6 +22,7 @@ export class Table {
     this.game=null;
     this.queue=[];
     this.lines=[];
+    this.advanced=hello.advanced===true;
     this.match=0;
     this.lineId=0;
     this.expires=Date.now()+TTL;
@@ -48,6 +49,8 @@ export class Table {
     const avatar=Number.isInteger(hello.avatar)&&hello.avatar>=0&&hello.avatar<8?hello.avatar:Math.max(0,i);
     const p={table:this,ws,i,name:name||animals[i]||"好友",avatar,
       token:randomBytes(24).toString("base64url"),order:this.sequence++,ready:false};
+    const kit=hello.loadout;
+    p.loadout=kit&&validLoadout(kit)?{items:[...kit.items],overload:kit.overload}:starter();
     ws.player=p;
     if(i<0)this.queue.push(p);
     else this.seat(p,i);
@@ -243,7 +246,7 @@ export class Table {
       return broadcast({line});
     }
     const {to,item}=m;
-    if((!this.game&&to!==p.i)||!seats.includes(to)||!Number.isInteger(item)||item<0||item>=(to===p.i?8:4)||this.game?.phase==="结算")return;
+    if((!this.game&&(!this.players[to]?.ws||this.players[to].result))||!seats.includes(to)||!Number.isInteger(item)||item<0||item>=(to===p.i?8:4)||this.game?.phase==="结算")return;
     p.fx=(p.fx??[]).filter(t=>now-t<5000);
     if(p.fx.length===8)return tell({wait:p.fx[0]+5000-now});
     p.fx.push(now);
@@ -260,7 +263,7 @@ export class Table {
   }
   publish(only){
     const now=Date.now(),g=this.game;
-    const base={host:this.host,revision:this.rev,acting:!!this.original,
+    const base={advanced:this.advanced,flames:this.players.map(p=>this.advanced&&!!p?.loadout.overload),host:this.host,revision:this.rev,acting:!!this.original,
       names:this.names(),avatars:this.avatars(),bots:this.players.map(p=>!p),
       members:this.players.map(p=>p?.order),prepared:this.players.map(p=>!!p?.ready&&!p.result),presence:this.players.map(p=>p?.proxy?"bot":p?.offline?"away":"online"),
       remaining:g?g.deadline-now:0,ttl:Math.max(0,this.expires-now),code:this.code,
@@ -269,7 +272,7 @@ export class Table {
     for(const p of this.players){
       if(!p?.ws||(only!==undefined&&p.i!==only))continue;
       send(p.ws,{type:"state",state:{...base,me:p.i,token:p.token,
-        match:this.channel(p),social:this.socialInfo(p),offered:p.offer,requests:this.players.filter(x=>x?.offer===p.order).map(x=>x.i),
+        loadout:p.loadout,match:this.channel(p),social:this.socialInfo(p),offered:p.offer,requests:this.players.filter(x=>x?.offer===p.order).map(x=>x.i),
         game:g?view(g,p.i):null,...p.result}});
     }
     if(only===undefined)for(const q of this.queue){
@@ -281,6 +284,7 @@ export class Table {
     clearTimeout(this.timer);
     const g=this.game;
     if(!g)return;
+    if(g.phase==="续局"&&Date.now()>=this.expires){g.phase="结算";g.over=true}
     if(g.phase==="结算"&&Date.now()>=this.expires)g.over=true;
     if(g.over)return this.finish();
     if(["天","地","卖"].includes(g.phase)){
@@ -288,10 +292,12 @@ export class Table {
         if(g.ready[i])continue;
         if(g.phase==="卖"&&!options(g,i).length)move(g,i,{action:"ready"});
         else if(this.bot(i))botSale(g,i);
-        if(g.phase==="出牌")break;
+        if(!["天","地","卖"].includes(g.phase))break;
       }
     }
     if(finishQuickSale(g))return this.schedule();
+    prepareSkills(g,i=>this.bot(i));
+    if(g.over)return this.finish();
     if(g.phase!=="发牌")this.rev++;
     this.publish();
     if(g.phase==="出牌"){
@@ -371,6 +377,17 @@ export class Table {
         }
       }
       if(m.revision!==this.rev)return;
+      if(owner&&m.type==="mode"&&typeof m.advanced==="boolean"&&m.advanced!==this.advanced){
+        this.advanced=m.advanced;
+        for(const x of this.players)if(x)x.ready=x.i===this.host;
+        this.rev++;
+        return this.publish();
+      }
+      if(this.advanced&&m.type==="loadout"&&validLoadout(m.loadout)){
+        p.loadout={items:[...m.loadout.items],overload:m.loadout.overload};
+        p.ready=owner;
+        return this.publish();
+      }
       if(owner&&m.type==="start"){
         if(this.players.some(x=>x&&!(this.original&&!x.ws)&&(!x.ws||!x.ready||x.result)))return;
         this.match++;
@@ -382,14 +399,14 @@ export class Table {
           if(!x.ws){x.proxy=true;delete x.result}
         }
         this.rev++;
-        this.game=deal();
+        this.game=this.advanced?enchantedDeal(seats.map(i=>this.players[i]?.loadout??botKit(i))):deal();
         return this.schedule();
       }
       if(!owner&&m.action==="ready"){p.ready=!p.ready;this.publish()}
       return;
     }
     if(m.revision!==this.rev)return;
-    if(!["play","ready","sell","pass"].includes(m.action))return;
+    if(!["play","ready","sell","pass","skill"].includes(m.action))return;
     if(m.card!==undefined&&typeof m.card!=="string")return;
     if(g.phase==="出牌"&&Date.now()>=g.deadline){
       if(!this.players[g.turn]?.offline){advance(g);this.schedule()}

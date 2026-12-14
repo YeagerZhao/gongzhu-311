@@ -1,4 +1,4 @@
-import { advance, nextDeadline, botCard, deal, move, preparePracticeSale, view, type Game, type Move } from "./game";
+import { type Loadout, botKit, enchantedDeal, prepareSkills, advance, nextDeadline, botCard, deal, move, preparePracticeSale, view, type Game, type Move } from "./game";
 
 export type Line={id:number;round:number;member?:number;from:number;name:string;avatar:number;text:string};
 export type Reaction={from:number;to:number;item:number};
@@ -38,6 +38,7 @@ export function savedSeats(invite:string){
   return list.sort((a,b)=>b.saved-a.saved);
 }
 export type Snapshot = {
+  advanced?:boolean;loadout?:Loadout;flames?:boolean[];
   match?:number; me:number; host:number; names:string[]; avatars:number[]; bots:boolean[]; game:Game|null; link:string; expires:number;
   prepared:boolean[]; error?:string; acting?:boolean; expired?:boolean; members?:(number|null)[]; offered?:number; requests?:number[]; waiting?:number;
   queue?:{id:number;name:string;request?:number;approved?:number}[]; available?:number[]; totals?:number[];
@@ -48,8 +49,9 @@ const animals=["小猪","小羊","小鹿","小熊"];
 
 
 type Update=(s:Snapshot)=>void;
-function practice(name:string,avatar:number,update:Update){
-  let g=deal(),stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
+function practice(name:string,avatar:number,update:Update,kit?:Loadout){
+  const fresh=()=>kit?enchantedDeal([kit,botKit(1),botKit(2),botKit(3)]):deal();
+  let g=fresh(),stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
   let match=1,lineId=0,throws:number[]=[];
   const feed=socialFeed(m=>{
     if(stopped||g.over)return;
@@ -75,6 +77,7 @@ function practice(name:string,avatar:number,update:Update){
     clearTimeout(timer);
     if(stopped)return;
     preparePracticeSale(g);
+    prepareSkills(g,i=>i!==0);
     publish();
     if(g.over)return;
     if(g.phase==="出牌"&&g.turn!==0){
@@ -93,7 +96,7 @@ function practice(name:string,avatar:number,update:Update){
     start(){
       if(!g.over||stopped)return;
       match++;throws=[];feed.receive({lines:[],wait:0});
-      g=deal();schedule();
+      g=fresh();schedule();
     },
     send(m:Move){
     if(stopped||g.over)return;
@@ -102,8 +105,8 @@ function practice(name:string,avatar:number,update:Update){
   }};
 }
 
-export function room(name:string,avatar:number,invite:string,online:boolean,update:Update,saved?:SavedSeat){
-  if(!online)return practice(name,avatar,update);
+export function room(name:string,avatar:number,invite:string,online:boolean,update:Update,saved?:SavedSeat,advanced=false,loadout?:Loadout){
+  if(!online)return practice(name,avatar,update,advanced?loadout:undefined);
   let socket:WebSocket|undefined, stopped=false, revision=0;
   let seat=saved,last:Snapshot|undefined;
   let pulse:ReturnType<typeof setInterval>|undefined, timeout:ReturnType<typeof setTimeout>|undefined;
@@ -147,7 +150,7 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
     timeout=setTimeout(()=>fail("连接超时，请检查网络。"),18000);
     ws.onopen=()=>{
       if(stopped)return;
-      post(saved?{type:"resume",version:2,token:saved.token}:{type:invite?"join":"create",version:2,code:invite,name,avatar});
+      post(saved?{type:"resume",version:2,token:saved.token}:{type:invite?"join":"create",version:2,code:invite,name,avatar,advanced,loadout});
       pulse=setInterval(()=>{
         if(ws.readyState===WebSocket.OPEN){
           ws.send("pulse");
@@ -198,7 +201,7 @@ export function room(name:string,avatar:number,invite:string,online:boolean,upda
     };
   }
   try{connect()}catch{fail("无法启动联机，请检查网络。")}
-  return {feed,stop,quit,start(){post({type:"start"})},manage(type:"changeSeat"|"swapReply"|"apply"|"review"|"renew"|"dissolve"|"transfer"|"kick"|"returnLobby",data?:{seat?:number;name?:string;id?:number;allow?:boolean}){post({type,...data})},
+  return {feed,stop,quit,start(){post({type:"start"})},manage(type:"mode"|"loadout"|"changeSeat"|"swapReply"|"apply"|"review"|"renew"|"dissolve"|"transfer"|"kick"|"returnLobby",data?:{advanced?:boolean;loadout?:Loadout;seat?:number;name?:string;id?:number;allow?:boolean}){post({type,...data})},
     profile(name:string,avatar:number){post({type:"profile",name,avatar})},
     send(m:Move){post(m)}};
 }
