@@ -41,9 +41,11 @@ function GiftFlight({event:e}:{event:Event}){
           Math.max(22,from.top+(ty-from.top)*t-4*t*(1-t)*(arc+jitter)),angle*t,.5+.5*t)};
       });
       if(e.item===2){
-        for(const t of [.57,.73,.78])frames.push({offset:t,transform:position(tx,ty+(t===.73?0:12),t===.73?-50:27,1)});
-      }else if(e.item!==3)frames.push({offset:.68,transform:position(tx,ty,-side*22,1.16)});
-      frames.push({offset:e.item===3 ? .55:1,transform:position(tx,ty-10,0,.48),opacity:0});
+        for(const t of [.57,.73,.78])frames.push({offset:t,opacity:1,transform:position(tx,ty+(t===.73?0:12),t===.73?-50:27,1)});
+      }else if(e.item!==3)frames.push({offset:.68,opacity:1,transform:position(tx,ty,-side*22,1.16)});
+      // Pin the invisible egg at impact. An implicit final frame flies back to (0,0).
+      if(e.item===3)frames.push({offset:.55,transform:position(tx,ty,360,.48),opacity:0});
+      frames.push({offset:1,transform:position(tx,e.item===3?ty:ty-10,e.item===3?360:0,.48),opacity:0});
       animate(el.children[side===1?1:0],frames,duration);
     };
     flight(start,beer?-1:0);
@@ -78,18 +80,22 @@ function GiftFlight({event:e}:{event:Event}){
 function Floating({seat,kind,children}:{seat:number;kind:string;children:React.ReactNode}){
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
-    const el=ref.current!,button=face(seat),seatBox=button?.closest(".player");
+    const el=ref.current!,button=face(seat),seatBox=button?.closest(".player,.chairs>span");
     if(!button||!seatBox)return;
     const place=()=>{
       const r=seatBox.getBoundingClientRect(),a=center(button.getBoundingClientRect());
+      const pinned=kind.includes("on-face");
+      if(pinned)el.style.width=Math.max(30,button.getBoundingClientRect().width)+"px";
+      else el.style.removeProperty("width");
       const w=el.offsetWidth,h=el.offsetHeight;
       const x=clamp(a.left-w/2,innerWidth-w),y=clamp(a.top-h/2,innerHeight-h);
+      if(pinned){el.style.left=x+"px";el.style.top=y+"px";return}
       const above=[x,r.top-h-6],below=[x,r.bottom+6],left=[r.left-w-7,y],right=[r.right+7,y];
-      const locations=seatBox.classList.contains("top")?[right,left,below,above]:
+      const locations=seatBox.classList.contains("top")?[left,right,below,above]:
         seatBox.classList.contains("self")?[left,above,right,below]:[above,below,right,left];
       // In short landscape layouts there may only be room diagonally beside a seat.
       locations.push([left[0],above[1]],[right[0],above[1]],[left[0],below[1]],[right[0],below[1]]);
-      const avoid=Array.from(document.querySelectorAll(".player,.played,.lead-suit,.my-turn,.auction,.stamp,.controls,.hand,.gz header,.chat-toggle,.my-pile"))
+      const avoid=Array.from(document.querySelectorAll(".chairs>span,.player,.player .sold,.player .collected,.played,.lead-suit,.my-turn,.auction,.stamp,.controls,.hand,.gz header,.chat-dock,.my-pile"))
         .map(n=>n.getBoundingClientRect());
       let best=Infinity;
       for(const [px,py] of locations){
@@ -97,13 +103,20 @@ function Floating({seat,kind,children}:{seat:number;kind:string;children:React.R
         const area=avoid.reduce((sum,b)=>sum+Math.max(0,Math.min(lx+w,b.right)-Math.max(lx,b.left))*Math.max(0,Math.min(ty+h,b.bottom)-Math.max(ty,b.top)),0);
         if(area<best){best=area;el.style.left=lx+"px";el.style.top=ty+"px"}
       }
-      el.style.visibility=best>0&&kind==="chat-bubble"?"hidden":"visible";
+      if(kind==="chat-bubble"){
+        const dx=a.left-parseFloat(el.style.left),dy=a.top-parseFloat(el.style.top);
+        const side=dy<0?"top":dy>h?"bottom":dx<0?"left":"right";
+        el.dataset.tail=side;
+        const horizontal=side==="top"||side==="bottom";
+        el.style.setProperty("--tip",Math.max(12,Math.min((horizontal?w:h)-12,horizontal?dx:dy))+"px");
+      }
     };
     place();
     const ro=new ResizeObserver(place);ro.observe(seatBox);ro.observe(el);
     const field=seatBox.parentElement;if(field)ro.observe(field);
     window.addEventListener("resize",place);
-    return ()=>{ro.disconnect();window.removeEventListener("resize",place)};
+    window.addEventListener("scroll",place,true);
+    return ()=>{ro.disconnect();window.removeEventListener("resize",place);window.removeEventListener("scroll",place,true)};
   },[seat,kind]);
   return <div ref={ref} className={"gz-float "+kind}>{children}</div>;
 }
@@ -122,16 +135,19 @@ function setting(key:string){
   try{return localStorage.getItem("gz."+key)!=="off"}catch{return true}
 }
 export function Social({s,feed,target,react,edit,Seal}:Options){
-  const g=s.game!,me=s.me,mine=target===me,settling=g.phase==="结算";
+  const g=s.game,me=s.me,mine=target===me,settling=g?.phase==="结算";
+  const seats=g?"":s.members?.join(",");
   const [open,toggle]=useState(false),[draft,write]=useState("");
   const [data,update]=useState(feed.current);
   const [unread,badge]=useState(0);
   const [bubbles,chat]=useState<(Line & {expires:number})[]>([]);
   const [effects,draw]=useState<Event[]>([]);
   const [showFx,fx]=useState(()=>setting("fx")),[showText,show]=useState(()=>setting("text"));
-  const panel=useRef<HTMLDivElement>(null),log=useRef<HTMLDivElement>(null),launcher=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{chat([]);draw([]);react(null)},[seats,react]);
+  const panel=useRef<HTMLDivElement>(null),log=useRef<HTMLDivElement>(null),launcher=useRef<HTMLDivElement>(null);
   const input=useRef<HTMLInputElement>(null),seq=useRef(0),stick=useRef(true);
   const mute=useRemaining(data.mute),wait=useRemaining(data.wait);
+  const mineLine=(line:Line)=>line.member===undefined?line.from===me:line.member===s.members?.[me];
   const count=Array.from(draft).length;
   function openChat(){badge(0);stick.current=true;react(null);toggle(true)}
   function close(){toggle(false);react(null)}
@@ -169,22 +185,23 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
   },[bubbles]);
   useEffect(()=>{
     if(settling){react(null);draw([]);chat([])}
-    if(g.over)toggle(false);
-  },[settling,g.over,react]);
+    if(g?.over)toggle(false);
+  },[settling,g?.over,react]);
   useLayoutEffect(()=>{
     const el=launcher.current;
-    if(!el)return;
+    if(!el||!g)return;
     const place=()=>{
       const r=document.querySelector(".gz .field")?.getBoundingClientRect();
       el.style.left=(r?Math.max(10,r.left+r.width*.027):14)+"px";
-      el.style.top=(r?r.bottom-el.offsetHeight-5:innerHeight-64)+"px";
+      const controls=el.querySelector(".quick-input")?.getClientRects().length?document.querySelector(".gz .controls")?.getBoundingClientRect():null;
+      el.style.top=(r?(controls?.bottom??r.bottom)-el.offsetHeight-5:innerHeight-64)+"px";
     };
     place();
     const ro=new ResizeObserver(place);
-    ro.observe(document.querySelector(".gz .field")??el);
+    ro.observe(document.querySelector(".gz .field")??el);ro.observe(el);
     window.addEventListener("resize",place);window.addEventListener("scroll",place);
     return ()=>{ro.disconnect();window.removeEventListener("resize",place);window.removeEventListener("scroll",place)};
-  },[settling,g.phase]);
+  },[settling,g?.phase]);
   useLayoutEffect(()=>{
     if(!open&&target===null)return;
     const el=panel.current;
@@ -199,7 +216,7 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
         if(!anchor)return;
         const w=el.offsetWidth,h=el.offsetHeight;
         const center=anchor.left+anchor.width/2;
-        const beside=target===me&&innerWidth>=960;
+        const beside=!!g&&target===me&&innerWidth>=960;
         const left=beside?anchor.left-w-115:center-w/2;
         el.style.left=clamp(left,innerWidth-w)+"px";
         el.style.top=clamp(beside?anchor.bottom-h:anchor.top>h+28?anchor.top-h-12:anchor.bottom+12,innerHeight-h)+"px";
@@ -219,39 +236,60 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
       window.removeEventListener("resize",place);window.visualViewport?.removeEventListener("resize",place);
       window.visualViewport?.removeEventListener("scroll",place);
     };
-  },[open,target,me,g.phase]);
+  },[open,target,me,g?.phase]);
   useLayoutEffect(()=>{
     const el=log.current;
     if(el&&stick.current)el.scrollTop=el.scrollHeight;
   },[open,data.lines]);
   const [secs,tick]=useState(Date.now);
   useEffect(()=>{
-    if(!open||g.phase!=="出牌"||g.turn!==me)return;
+    if(!open||g?.phase!=="出牌"||g.turn!==me)return;
     tick(Date.now());const timer=setInterval(()=>tick(Date.now()),250);
     return ()=>clearInterval(timer);
-  },[open,g.phase,g.turn,me]);
+  },[open,g?.phase,g?.turn,me]);
+  const composer=(quick:boolean)=><form className={quick?"quick-input":undefined} onSubmit={e=>{
+    e.preventDefault();
+    if(!draft.trim()||count>300||mute)return;
+    feed.post({type:"chat",text:draft});stick.current=true;write("");input.current?.focus({preventScroll:true});
+  }}>
+    <input ref={input} onFocus={()=>{react(null);badge(0)}} aria-label="聊天内容" autoComplete="off" value={draft} disabled={!!mute}
+      placeholder={mute?"禁言中，剩余 "+mute+" 秒":s.presence?"和牌友聊聊…":"仅自己可见…"}
+      onKeyDown={e=>{if(e.key==="Enter"&&e.nativeEvent.isComposing)e.preventDefault()}}
+      onChange={e=>write(Array.from(e.target.value).slice(0,300).join(""))}/>
+    {quick&&count>250&&<small>{count}/300</small>}
+    <button className={quick?"quick-send":"primary"} aria-label="发送" disabled={!draft.trim()||!!mute}>
+      {quick?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 22 12 3 21 6 13 15 12 6 11Z" fill="currentColor"/></svg>:"发送"}
+    </button>
+  </form>;
   return <>
-    <button className="chat-toggle" ref={launcher} aria-label="牌桌聊天" aria-expanded={open} onClick={()=>open?close():openChat()}>
+    <div ref={launcher} className={"chat-dock"+(!g?" waiting-chat":settling?"":" at-table")}>
+    {!!g&&!open&&!settling&&!!data.lines.length&&<button className="chat-preview" aria-label="展开聊天记录" onClick={openChat}>
+      {data.lines.slice(-3).map(line=><span key={line.id}><b>{mineLine(line)?"我":line.name}</b><span>{line.text}</span></span>)}
+    </button>}
+    {!g&&<button className="chat-toggle" aria-label="发表情" onClick={()=>{toggle(false);react(target===me?null:me)}}><Pig item={0}/>表情</button>}
+    <button className="chat-toggle" aria-label="牌桌聊天" aria-expanded={open} onClick={()=>open?close():openChat()}>
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4H27Q30 4 30 9V20Q30 25 25 25H15L7 30V25Q2 25 2 20V9Q2 4 5 4Z" fill="currentColor"/><path d="M9 15h.1m6.9 0h.1m6.9 0h.1" stroke="#103f37" strokeWidth="4" strokeLinecap="round"/></svg>
       <span>聊天</span>{unread>0&&<b>{unread>99?"99+":unread}</b>}
     </button>
+    {!!g&&!open&&!settling&&composer(true)}
+    </div>
     {!settling&&<>
       {!open&&showText&&bubbles.map(line=><Floating key={line.id} seat={line.from} kind="chat-bubble"><button onClick={openChat}>{line.text}</button></Floating>)}
       {showFx&&effects.map(e=>e.from===e.to?
-        <Floating key={e.key} seat={e.from} kind={"sticker layer-"+(e.back??0)}><Pig item={e.item}/></Floating>:
+        <Floating key={e.key} seat={e.from} kind={"sticker layer-"+(e.back??0)+(!open&&bubbles.length?" on-face":"")}><Pig item={e.item}/></Floating>:
         <GiftFlight key={e.key} event={e}/>)}
     </>}
     {open?<div ref={panel} className="chat-sheet" role="dialog" aria-label="牌桌聊天">
-      <div className="chat-head"><b>牌桌聊天</b>
-        {g.phase==="出牌"&&g.turn===me&&<button onClick={close}>我的回合 · {Math.max(0,Math.ceil((g.deadline-secs)/1000))} 秒</button>}
+      <div className="chat-head"><b>{s.presence?"牌桌聊天":"单人聊天"}</b>
+        {g?.phase==="出牌"&&g.turn===me&&<button onClick={close}>我的回合 · {Math.max(0,Math.ceil((g.deadline-secs)/1000))} 秒</button>}
         <button aria-label="收起聊天" onClick={close}>×</button></div>
       <div className="chat-log" role="log" ref={log} onScroll={e=>{
         const el=e.currentTarget;stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<42;
       }}>
-        {!data.lines.length&&<div className="chat-empty">和牌友打个招呼吧<small>消息保留到本场结束</small></div>}
+        {!data.lines.length&&<div className="chat-empty">{s.presence?"和牌友打个招呼吧":"仅自己可见，电脑不会回复"}<small>消息保留到本场结束</small></div>}
         {data.lines.map((line,i)=><div key={line.id}>
-          {line.round!==data.lines[i-1]?.round&&<small className="chat-round">第 {line.round} 局</small>}
-          <div className={"chat-line"+(line.from===me?" own":"")}><Seal seat={line.avatar}/>
+          {line.round!==data.lines[i-1]?.round&&<small className="chat-round">{line.round?`第 ${line.round} 局`:"等待室"}</small>}
+          <div className={"chat-line"+(mineLine(line)?" own":"")}><Seal seat={line.avatar}/>
             <div><small>{line.name}</small><div dir="auto">{line.text}</div></div>
           </div>
         </div>)}
@@ -261,16 +299,7 @@ export function Social({s,feed,target,react,edit,Seal}:Options){
         <label><input type="checkbox" checked={showFx} onChange={()=>preference("fx",!showFx)}/>互动特效</label>
         {count>250&&<span>{count} / 300</span>}
       </div>
-      {!g.over?<form onSubmit={e=>{
-        e.preventDefault();
-        if(!draft.trim()||count>300||mute)return;
-        feed.post({type:"chat",text:draft});stick.current=true;write("");input.current?.focus({preventScroll:true});
-      }}>
-        <input ref={input} aria-label="聊天内容" autoComplete="off" value={draft} disabled={!!mute} placeholder={mute?"禁言中，剩余 "+mute+" 秒":"和牌友聊聊…"}
-          onKeyDown={e=>{if(e.key==="Enter"&&e.nativeEvent.isComposing)e.preventDefault()}}
-          onChange={e=>write(Array.from(e.target.value).slice(0,300).join(""))}/>
-        <button className="primary" disabled={!draft.trim()||!!mute}>发送</button>
-      </form>:<small>本场已结束</small>}
+      {!g?.over?composer(false):<small>本场已结束</small>}
     </div>:target!==null&&!settling?<div ref={panel} className={"reaction-menu"+(mine?" mine":"")} role="dialog" aria-label={mine?"发表情":"头像互动"}>
       <div className="chat-head"><b>{mine?"发表情":s.names[target]}</b>
         {!!wait&&<span className="fx-wait" role="status" aria-label={"还需等待 "+wait+" 秒"}>{wait}</span>}

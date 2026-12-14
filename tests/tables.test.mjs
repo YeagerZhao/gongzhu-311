@@ -25,6 +25,28 @@ function lobby(t){
   table.add(guest,{name:"guest"});
   return {host,guest,table};
 }
+test("waiting chat follows members into play, separate from previous results",t=>{
+  const {table,host,guest}=lobby(t);
+  const say=text=>table.action(host.player,{type:"chat",match:host.last.match,text});
+  say("hi");
+  assert.equal(guest.packet.line.round,0);
+  table.action(host.player,{type:"effect",match:host.last.match,to:0,item:7});
+  assert.equal(guest.packet.effect.item,7);
+  table.action(host.player,{type:"changeSeat",seat:2,id:-1});
+  table.action(guest.player,{action:"ready",revision:table.rev});
+  table.action(host.player,{type:"start",revision:table.rev});
+  assert.equal(guest.last.social.lines[0].member,host.last.members[2]);
+  table.game.over=true;
+  table.schedule();
+  table.action(host.player,{type:"returnLobby"});
+  assert.deepEqual(host.last.social.lines,[]);
+  say("new");
+  assert.equal(guest.packet.type,"state");
+  table.action(guest.player,{type:"returnLobby"});
+  assert.deepEqual(guest.last.social.lines,[]);
+  say("both");
+  assert.equal(guest.packet.line.text,"both");
+});
 test("chat scope, rolling mute, reconnect, admission and match reset",t=>{
   const {table,host,friend,third}=start(t);
   const post=(ws,text)=>table.action(ws.player,{type:"chat",text,match:table.match,from:3});

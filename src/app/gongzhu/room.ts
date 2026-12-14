@@ -1,9 +1,10 @@
 import { advance, nextDeadline, botCard, deal, move, preparePracticeSale, view, type Game, type Move } from "./game";
 
-export type Line={id:number;round:number;from:number;name:string;avatar:number;text:string};
+export type Line={id:number;round:number;member?:number;from:number;name:string;avatar:number;text:string};
 export type Reaction={from:number;to:number;item:number};
 type Packet={line?:Line;lines?:Line[];effect?:Reaction;mute?:number;wait?:number};
-function socialFeed(post:(m:object)=>void){
+type SocialAction={type:"chat";text:string}|{type:"effect";to:number;item:number};
+function socialFeed(post:(m:SocialAction)=>void){
   let state={lines:[] as Line[],mute:0,wait:0};
   let listener:((packet:Packet)=>void)|undefined;
   return {
@@ -49,12 +50,32 @@ const animals=["小猪","小羊","小鹿","小熊"];
 type Update=(s:Snapshot)=>void;
 function practice(name:string,avatar:number,update:Update){
   let g=deal(),stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
+  let match=1,lineId=0,throws:number[]=[];
+  const feed=socialFeed(m=>{
+    if(stopped||g.over)return;
+    if(m.type==="chat"){
+      const text=m.text.trim();
+      if(text&&Array.from(text).length<=300){
+        feed.receive({line:{id:++lineId,round:g.round,from:0,name:name||animals[0],avatar,text}});
+      }
+      return;
+    }
+    if(g.phase==="结算")return;
+    const now=Date.now();
+    throws=throws.filter(t=>now-t<5000);
+    if(throws.length>=8)return;
+    throws.push(now);
+    feed.receive({effect:{from:0,to:m.to,item:m.item},wait:throws.length===8?throws[0]+5000-now:0});
+  });
+  function publish(){
+    update(structuredClone({match,me:0,host:0,names:[name||animals[0],...animals.slice(1)],avatars:[avatar,1,2,3],
+      bots:[false,true,true,true],prepared:[true,false,false,false],game:view(g,0),link:"",expires:0}));
+  }
   function schedule(){
     clearTimeout(timer);
     if(stopped)return;
     preparePracticeSale(g);
-    update(structuredClone({me:0,host:0,names:[name||animals[0],...animals.slice(1)],avatars:[avatar,1,2,3],
-      bots:[false,true,true,true],prepared:[true,false,false,false],game:view(g,0),link:"",expires:0}));
+    publish();
     if(g.over)return;
     if(g.phase==="出牌"&&g.turn!==0){
       timer=setTimeout(()=>{move(g,g.turn,{action:"play",card:botCard(g)});schedule()},650);
@@ -65,7 +86,16 @@ function practice(name:string,avatar:number,update:Update){
   }
   function stop(){stopped=true;clearTimeout(timer)}
   schedule();
-  return {feed:null,stop,quit:stop,manage(){},profile(){},start(){if(g.over){g=deal();schedule()}},send(m:Move){
+  return {feed,stop,quit:stop,manage(){},
+    profile(nextName:string,nextAvatar:number){
+      name=nextName;avatar=nextAvatar;publish();
+    },
+    start(){
+      if(!g.over||stopped)return;
+      match++;throws=[];feed.receive({lines:[],wait:0});
+      g=deal();schedule();
+    },
+    send(m:Move){
     if(stopped||g.over)return;
     if(g.phase==="出牌"&&Date.now()>=g.deadline){advance(g);schedule();return}
     if(move(g,0,m))schedule();

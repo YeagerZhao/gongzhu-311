@@ -111,7 +111,7 @@
 .gz [data-tier="天"]{--tint:#ffe4a0;--rim:#ffce52;--halo:#ffbf39a6}
 .gz [data-tier="地"]{--tint:#ebdaff;--rim:#d0a0ff;--halo:#b969ffb8}
 .gz .player :is(.score-total,.score-round,.seat-name,.seal){pointer-events:none}
-.gz .player .seat-ledger{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:inherit;background:transparent}
+.gz .player .seat-interact{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:inherit;background:transparent}
 .gz .sale-wrap{display:inline-flex;position:relative;z-index:1;vertical-align:middle}
 .gz .sale-wrap:hover,.gz .sale-wrap:focus-within{z-index:2}
 .gz button.card-info{letter-spacing:0;display:flex;min-height:0;min-width:0;background:none;border:0;border-radius:4px;padding:0}
@@ -120,7 +120,7 @@
 .gz :is(.player,.my-pile) .sale-effect{padding:3px 6px;font-size:12px;z-index:3}
 
 @media(orientation:portrait),(min-height:601px){
- .gz .field .player:is(.top,.self):has(.card-info){margin-top:28px}
+ .gz .field .player:is(.top,.self):has(.sold .card-info),.gz .field .player.top:has(.collected .card-info){margin-top:28px}
 }
 @media(orientation:landscape) and (max-height:600px){
  .gz :is(.player,.my-pile) .sale-effect{padding:2px 5px;font-size:11px}
@@ -567,3 +567,89 @@
 .gz .chairs button.seat-choice:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--gold);background:#ffc6570a}
 .gz .chairs .seat-choice~button{position:relative;z-index:1}
 .gz .chairs .seat-choice~.seal,.gz .chairs .seat-choice~small,.gz .chairs .seat-choice~.empty-seat{pointer-events:none}
+.gz .player :is(.social-face,.sold,.collected){pointer-events:none}
+.gz .player button.card-info{pointer-events:auto}
+.gz .player.self .collected,.gz .player .collected:empty{display:none}
+@media(hover:hover){
+ .gz .player:has(.seat-interact:hover){border-color:#f6cc7aab}
+ .gz .player:has(.seat-interact:hover) .social-face{box-shadow:0 0 0 2px var(--gold),0 0 12px #ffce6466}
+}
+/* Keep both end seats centered. Cards grow outwards without shrinking the trick. */
+@media(min-width:900px) and (min-height:601px) and (orientation:landscape){
+ .gz .field .player{
+   border-color:#b196625c;background:linear-gradient(125deg,#103f37,#062e2b 80%);
+   border-radius:15px;box-shadow:0 3px 9px #001a182e,inset 0 1px #fff6d719;
+   min-width:148px;padding:7px 12px;column-gap:10px;line-height:1.32
+ }
+ .gz .field .player.active{border-color:#ffda8c;box-shadow:0 0 15px #ffe17e38}
+ .gz .field .player .seal{width:44px;height:44px}
+ .gz .field .player .score-round{font-size:13px}
+ .gz .field .player .score-total{font-size:16px}
+ .gz .field .player:is(.top,.self),.gz .field .player:is(.top,.self):has(.card-info){
+   width:216px;min-width:184px;max-width:250px;margin:0;min-height:62px;
+   grid-template-columns:44px 1fr 1fr;grid-template-rows:auto auto;padding:6px 11px;gap:1px 8px
+ }
+ .gz .field .player:is(.top,.self) .social-face{grid-area:1/1/3/2}
+ .gz .field .player:is(.top,.self) .seat-name{grid-area:1/2/2/4;align-self:end}
+ .gz .field .player:is(.top,.self) :is(.score-total,.score-round){grid-row:2;font-size:13px;line-height:20px;white-space:nowrap;align-self:start}
+ .gz .field .player:is(.top,.self) .score-total{grid-column:2;justify-self:end}
+ .gz .field .player:is(.top,.self) .score-round{grid-column:3;justify-self:start}
+ .gz .field .player:is(.top,.self) :is(.sold,.collected):not(:empty){
+   position:absolute;grid-area:auto;top:50%;transform:translateY(-50%);margin:0;display:flex;gap:7px;
+   flex-wrap:nowrap;width:max-content;max-width:none;align-items:center
+ }
+ .gz .field .player:is(.top,.self) .sold{right:calc(100% + 19px)}
+ .gz .field .player:is(.top,.self) .sold>span:first-child{order:1}
+ .gz .field .player:is(.top,.self) .collected{left:calc(100% + 19px)}
+ .gz .field .player:is(.top,.self) .pile-line{justify-content:flex-start;gap:3px}
+ .gz .field .player:is(.top,.self) .pile-item{width:20px}
+ .gz .field .player:is(.top,.self) .collected .mini-card{height:25px;font-size:12px}
+ .gz .field .player:is(.top,.self) :is(.sold,.collected)>span:first-child{font-size:13px}
+ .gz .board .my-pile{display:none}
+ .gz .field:has(.trick){margin-bottom:3px}
+ .gz .field .trick{--played:min(13cqw,calc((100cqh - 28px) / 3.72),150px);width:calc(var(--played)*3.65)}
+}
+html:has(.gz),body:has(.gz){height:100%;overflow:hidden;overscroll-behavior:none}
+.gz{height:100vh;height:100dvh;min-height:0;overflow:clip}
+.gz>section:not(.board){max-height:100%;overflow:auto;scrollbar-width:none;padding-block:5px}
+.gz>section::-webkit-scrollbar{display:none}
+.gz .board{min-height:0;max-height:100%}
+.gz .lobby .home-actions{max-width:462px;gap:clamp(5px,1.4vw,13px)}
+.gz .lobby .home-actions button{white-space:nowrap;font-size:clamp(14px,4.2vw,17px);letter-spacing:.02em;min-width:0}
+.gz .lobby .home-actions button:after{display:none}
+.gz .invite-hint{background:none;border:0;color:var(--gold);font-size:14px;min-height:32px;padding:2px}
+.gz .join-room{text-align:center;padding-top:10px}
+.gz .join-room input{display:block;width:94%;margin:22px auto 16px;text-align:center}
+.gz .join-room button{display:block;margin:16px auto 6px;min-width:140px}
+.gz .join-room p{margin:12px auto}
+.gz .room-number{font-size:14px}
+.gz .room-number strong{letter-spacing:.08em;color:var(--gold);font-size:17px}
+.gz .waiting .chairs{margin-bottom:10px}
+.gz .waiting .validity{margin:3px auto 6px}
+.gz .waiting .chairs .social-face{display:block;width:max-content;margin:auto;pointer-events:none;box-shadow:none}
+.gz .chairs .social-face button{pointer-events:auto}
+@media(max-height:810px){
+ .gz .lobby .art{max-width:min(52dvh,75vw);margin-bottom:4px}
+ .gz .waiting h1{font-size:clamp(27px,5dvh,39px)}
+ .gz .waiting .ornament{display:none}
+ .gz .waiting p,.gz .waiting .actions{margin-block:6px}
+ .gz .waiting .chairs>span{padding:6px 3px}
+ .gz .waiting .chairs .seal,.gz .waiting .empty-seat{width:36px;height:36px;margin-bottom:3px}
+}
+@media(max-height:690px){
+ .gz .lobby .art{max-width:34dvh}
+ .gz .waiting .invite-link,.gz .waiting .waiting-help,.gz .lobby p{display:none}
+ .gz .waiting .chairs{grid-template-columns:repeat(4,1fr);gap:3px}
+ .gz .waiting .chairs button:not(.seat-choice,.edit-avatar){padding:3px 7px;font-size:12px;margin:2px auto}
+ .gz .waiting .chairs .social-face .seal{display:block;width:30px;height:30px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .gz .lobby :is(.art,.ornament),.gz .waiting h1,.gz .waiting .ornament{display:none}
+ .gz .waiting .chairs>span{padding:2px;font-size:12px}
+ .gz .waiting .chairs small{margin:1px 0}
+ .gz .waiting .validity,.gz .waiting .room-number{display:inline-block;margin-inline:4px}
+ .gz .waiting .manage-room button{min-height:26px;padding:0 5px}
+}
+@media(min-height:691px){
+ .gz .waiting:has(.waiting-chat) p[role=status]{margin-bottom:38px}
+}

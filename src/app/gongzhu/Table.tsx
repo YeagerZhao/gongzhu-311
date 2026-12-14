@@ -253,8 +253,8 @@ function Rules(){
     <h3>单人练习和好友开房</h3>
     <p>单人练习时，电脑随机卖牌。没牌可卖会自动跳过你的操作，联机时等全桌统一公布。</p>
     <p>开房后 5 小时内可邀请好友。到期时打完当前一局，连续 10 分钟无人在线则提前散桌。更换邀请链接不延长时间。</p>
-    <p>对局中点自己的头像发表情或改资料，点其他头像送花、干杯、敲木槌或扔鸡蛋。每人 5 秒内可互动 8 次。左下角聊天保留本场最近 300 条消息，新入座者从入座时开始看。</p>
-    <p>等待室点空位即可移动，点其他在线玩家可以邀请换座。双方同意后互换位置，房主和准备状态不变。点自己的头像可以修改昵称和头像。好友全部准备后，房主开局，空位由电脑补齐。局间 {intermissionSeconds} 秒后自动发牌，整场结束后返回等待室重新准备。</p>
+    <p>点自己的信息框发表情或改资料，点其他玩家的信息框可送花、干杯、敲木槌或扔鸡蛋。每人 5 秒内可互动 8 次。左下角聊天保留本场最近 300 条消息。单人练习仅自己可见，好友房从入座时开始看。</p>
+    <p>大厅点「加入游戏」可输入房间号、粘贴邀请链接或返回原座位。等待室能聊天、发表情。点空位即可移动，点其他在线玩家可以邀请换座。双方同意后互换位置，房主和准备状态不变。点自己的头像可以修改昵称和头像。好友全部准备后，房主开局，空位由电脑补齐。局间 {intermissionSeconds} 秒后自动发牌，整场结束后返回等待室重新准备。</p>
     <p>开局后最多两人候补。申请接手电脑并经房主同意后，从下一局开始，继承该座位的累计分。电脑代打的座位仍为原玩家保留。</p>
     <p>开局后主动离桌，电脑立即代打。判定掉线 30 秒后由电脑代打。10 分钟内用原浏览器点「返回牌桌」即可接手。</p>
     <p>等待室中，房主主动离桌立即交接，掉线满 120 秒由最早入座的在线好友临时代管，保留期内回来可恢复房主身份。对局中等整场结束再交接。</p>
@@ -446,7 +446,7 @@ function PresenceNotice({s}:{s:Snapshot}){
   const message=s.names.map((name,i)=>s.presence?.[i]==="away"?name+" 已离线":s.presence?.[i]==="bot"?name+" · 电脑代打":"").filter(Boolean).join("，");
   return message?<div className="presence-notice" role="status" key={message}>{message}</div>:null;
 }
-function TableGame({s,session,ledger,leave,react}:{react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;ledger:()=>void;leave:()=>void}) {
+function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;leave:()=>void}) {
   const {names,me,bots}=s;
   const g=s.game!;
   const [choice,select]=useState({trick:-1,card:""});
@@ -520,15 +520,13 @@ function TableGame({s,session,ledger,leave,react}:{react:(seat:number)=>void;s:S
         const {round,total}=i===me?myScore:liveScore(g,i);
         const sold=Object.entries(g.sales).filter(([,x])=>x.owner===i);
         return <div className={"player "+pos+(i===g.turn?" active":"")} key={i}>
-          <button className="seat-ledger" onClick={ledger} aria-label={"查看"+names[i]+"的得分与出牌记录"}/>
+          <button className="seat-interact" aria-haspopup="dialog" aria-label={i===me?"发表情或修改资料":"和"+names[i]+"互动"} onClick={()=>react(i)}/>
           <span className="sold">{!!sold.length&&<span aria-label="卖牌">卖</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} played={played.has(c)}/>)}</span>
-          {s.presence&&s.match?<button className="social-face" data-seat={i} aria-label={i===me?"发表情或修改资料":"和"+names[i]+"互动"} onClick={()=>react(i)}><Seal seat={s.avatars[i]}/></button>:<Seal seat={s.avatars[i]}/>}
+          <span className="social-face" data-seat={i}><Seal seat={s.avatars[i]}/></span>
           <div className="seat-name"><b>{names[i]}</b>{status==="away"||status==="bot"?<small className="away">{status==="away"?"离线":"电脑代打"}</small>:(i===me||bots[i])&&<small>{i===me?"我":"电脑"}</small>}</div>
           <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
           <span className="score-round">本局 {points(round)}</span>
-          {i!==me&&!!g.pile[i].length&&<span className="collected"><span aria-label="收牌">收</span>
-            <Collected g={g} seat={i}/>
-          </span>}
+          <span className="collected">{!!g.pile[i].length&&<><span aria-label="收牌">收</span><Collected g={g} seat={i}/></>}</span>
         </div>;
       })}
       <div className="arena">{timed?<div className="auction">
@@ -587,6 +585,8 @@ export default function Table() {
   const [snap,set]=useState<Snapshot|null>(null);
   const [busy,wait]=useState(false);
   const [saved,remember]=useState<SavedSeat[]>([]);
+  const [entry,enterCode]=useState("");
+  const [joinError,joinWarning]=useState("");
   const [invite,setInvite]=useState("");
   const [avatar,setAvatar]=useState(0);
   const [name,nickname]=useState("");
@@ -627,11 +627,13 @@ export default function Table() {
     window.addEventListener("hashchange",changed);
     return ()=>window.removeEventListener("hashchange",changed);
   },[acceptInvite]);
-  function launch(online:boolean,seat?:SavedSeat){
+  function launch(online:boolean,seat?:SavedSeat,roomCode=invite){
+    dialog.current?.close();
     session.current?.stop();
     react(null);
     set(null);wait(true);
-    const code=seat?.invite??invite;
+    const code=seat?.invite??roomCode;
+    if(!code&&location.hash)history.replaceState(null,"",location.pathname);
     setInvite(code);
     session.current=room(seat?.name??name.trim(),avatar,code,online,s=>{
       wait(false);
@@ -647,6 +649,25 @@ export default function Table() {
     },seat);
   }
   function open(key:string){show(key);dialog.current?.showModal();}
+  function joinMenu(){
+    remember(savedSeats(invite));
+    enterCode(invite);joinWarning("");
+    open("join");
+  }
+  function joinRoom(){
+    let raw=entry.trim();
+    if(/^https?:\/\//i.test(raw)){
+      try{
+        const url=new URL(raw);
+        raw=url.pathname.replace(/\/$/,"")==="/gongzhu"?url.hash:"";
+      }catch{raw=""}
+    }
+    const code=raw.replace(/^#/,"").toUpperCase();
+    if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code))return joinWarning("请输入 8 位房间号，或粘贴完整的邀请链接。");
+    const seats=savedSeats(code);
+    if(seats.length){remember(seats);enterCode(code);joinWarning("");show("join");return}
+    launch(true,undefined,code);
+  }
   const running=!!snap?.game&&!snap.game.over&&!!snap.presence;
   function exit(){
     dialog.current?.close();
@@ -671,6 +692,8 @@ export default function Table() {
   const copyLink=snap&&!expired&&<button disabled={!snap.link} onClick={async()=>{try{await navigator.clipboard.writeText(snap.link);copy(true);}catch{document.querySelector<HTMLInputElement>(".invite-link")?.select();}}}>{copied?"已复制":"复制邀请链接"}</button>;
   const deadline=snap&&<div className="validity">{expired?"房间到期，打完本局结束":(soon?"不足 10 分钟 · ":"链接有效期 5 小时 · ")+new Date(snap.expires).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" 到期"}</div>;
   const edit=()=>open("profile");
+  const social=snap&&!snap.error&&snap.me>=0&&snap.match!==undefined&&session.current?.feed?
+    <Social key={snap.match} feed={session.current.feed} s={snap} target={target} react={react} edit={edit} Seal={Seal}/>:null;
   return <main className="gz">
     <div className="suits" aria-hidden="true">{["♠","♥","♣","♦"].map(s=><i key={s}>{s}</i>)}</div>
     <header>{home?<a href="https://www.yeagerzhao.com/zh/product">‹　我的项目</a>:<button onClick={()=>snap&&!snap.error?open("exit"):exit()}>‹　离桌</button>}
@@ -681,11 +704,14 @@ export default function Table() {
       <div className="art" role="img" aria-label="猪、羊、红桃和变压器四张特殊牌"/>
       <h1><span>311</span> 宿舍拱猪</h1><Ornament/>
       <p>四人一桌，抢羊躲猪，收齐红桃能翻盘。</p>
-      {saved.map(seat=><button className="primary resume" key={seat.token} onClick={()=>launch(true,seat)}>返回牌桌{seat.name?" · "+seat.name:""}</button>)}
       <AvatarPicker avatar={avatar} change={setAvatar}/>
       <input aria-label="昵称" placeholder="你的昵称（选填）" maxLength={8} value={name} onChange={e=>nickname(e.target.value)}/>
-      <div className="actions">{invite?<><button className="primary" onClick={()=>launch(true)}>加入好友的牌桌</button><button onClick={exit}>返回大厅</button></>:<>
-        <button className="primary" onClick={()=>launch(false)}>单人练习</button><button onClick={()=>launch(true)}>好友开房</button></>}</div>
+      <div className="actions home-actions">
+        <button className={invite?undefined:"primary"} onClick={()=>launch(false)}>单人游戏</button>
+        <button className={invite?"primary":undefined} onClick={()=>invite&&!savedSeats(invite).length?launch(true):joinMenu()}>加入游戏</button>
+        <button onClick={()=>launch(true,undefined,"")}>好友开房</button>
+      </div>
+      {invite&&<button className="invite-hint" onClick={joinMenu}>受邀加入 · {invite}</button>}
     </section>}
     {busy&&<p>正在连接牌桌…</p>}
     {snap?.error&&<section><p>{snap.error}</p>{saved.length>0&&<button className="primary" onClick={()=>launch(true,saved[0])}>返回牌桌</button>}<button onClick={exit}>返回大厅</button></section>}
@@ -703,7 +729,7 @@ export default function Table() {
         {i!==snap.me&&snap.presence?.[i]==="online"&&<button className="seat-choice"
           aria-label={n?(snap.offered===snap.members?.[i]?"取消邀请 ":"邀请换座 ")+n:"移到 "+(i+1)+" 号位"}
           onClick={()=>session.current?.manage("changeSeat",{seat:i,id:snap.members?.[i]??-1})}/>}
-        {i===snap.me?<EditAvatar avatar={snap.avatars[i]} edit={edit}/>:n?<Seal seat={snap.avatars[i]}/>:<span className="empty-seat" aria-hidden="true">＋</span>}{n||"空位"}{i===snap.me?" · 我":""}<small>{snap.presence?.[i]==="away"?(i===snap.host?"房主 · 离线":"离线"):i===snap.host?(snap.acting?"临时房主":"房主"):!n?"等待加入":snap.prepared[i]?"已准备":"未准备"}</small>
+        {n?<span className="social-face" data-seat={i}>{i===snap.me?<EditAvatar avatar={snap.avatars[i]} edit={edit}/>:<Seal seat={snap.avatars[i]}/>}</span>:<span className="empty-seat" aria-hidden="true">＋</span>}{n||"空位"}{i===snap.me?" · 我":""}<small>{snap.presence?.[i]==="away"?(i===snap.host?"房主 · 离线":"离线"):i===snap.host?(snap.acting?"临时房主":"房主"):!n?"等待加入":snap.prepared[i]?"已准备":"未准备"}</small>
         {n&&snap.offered!==undefined&&snap.offered===snap.members?.[i]&&<small>已邀请 · 点此取消</small>}
         {admin&&i!==snap.me&&n&&<>
           <button onClick={()=>{choose({seat:i,name:n,id:snap.members?.[i]??-1});open("kick");}}>移出</button>
@@ -712,20 +738,32 @@ export default function Table() {
       {snap.requests?.map(i=><div className="room-line" key={i} role="status"><span>{snap.names[i]} 邀请你换座</span>
         {[false,true].map(allow=><button key={String(allow)} onClick={()=>session.current?.manage("swapReply",{seat:i,id:snap.members?.[i]??-1,allow})}>{allow?"同意换座":"拒绝"}</button>)}
       </div>)}
+      {social}
+      <div className="room-number">房间号 <strong>{snap.link.split("#")[1]}</strong></div>
       {deadline}{invitation}
       <div className="actions">{copyLink}
       {session.current&&<Ready s={snap} session={session.current}/>}</div>
       <p className="waiting-help">点空位移动，点其他玩家换座，点自己改资料<br/>连续 10 分钟无人在线将散桌</p>
       {admin&&<div className="manage-room"><button onClick={()=>open("renew")}>更换邀请链接</button><button onClick={()=>open("dissolve")}>解散房间</button></div>}
     </section>}
-    {game&&session.current&&<TableGame s={snap} react={react} session={session.current} ledger={()=>records(true)} leave={()=>open("exit")}/>}
-    {game&&snap.match&&session.current?.feed?<Social key={snap.match} feed={session.current.feed} s={snap} target={target} react={react} edit={edit} Seal={Seal}/>:null}
+    {game&&session.current&&<TableGame s={snap} react={react} session={session.current} leave={()=>open("exit")}/>}
+    {game&&social}
     <dialog className={panel==="profile"?"profile":panel==="history"?"history-drawer":panel==="rules"?"rulebook":["transfer","renew","dissolve","kick","exit"].includes(panel)?"confirmation":undefined}
       aria-label={panel==="history"?"本局出牌记录":panel==="profile"?"昵称和头像":undefined} ref={dialog} onClose={()=>show("")}
       onClick={e=>{if(panel==="history"&&e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)dialog.current?.close();}}>
       {panel!=="history"&&<button className="close" aria-label="关闭" onClick={()=>dialog.current?.close()}>×</button>}
       {panel&&game?.phase==="出牌"&&game.turn===snap?.me&&<div className="clock-notice">轮到你了 <TurnClock deadline={game.deadline}/></div>}
-      {panel==="profile"&&snap?<Profile s={snap} cancel={()=>dialog.current?.close()} save={(n,a)=>{
+      {panel==="join"||panel==="code"?<div className="join-room">
+        {panel==="join"&&saved.length?<><h2>返回当前牌桌？</h2>
+          {saved.map(seat=><div key={seat.token}><p>房间号 {seat.invite}</p><button className="primary resume" onClick={()=>launch(true,seat)}>返回牌桌</button></div>)}
+          <button onClick={()=>{enterCode("");show("code")}}>加入其他房间</button>
+        </>:<form onSubmit={e=>{e.preventDefault();joinRoom()}}>
+          <h2>加入游戏</h2>
+          <input autoFocus aria-label="房间号或邀请链接" value={entry} autoComplete="off" spellCheck={false} onChange={e=>{enterCode(e.target.value);joinWarning("")}} placeholder="输入房间号或粘贴邀请链接"/>
+          {joinError&&<p role="alert">{joinError}</p>}
+          <button className="primary" disabled={!entry.trim()}>加入牌局</button>
+        </form>}
+      </div>:panel==="profile"&&snap?<Profile s={snap} cancel={()=>dialog.current?.close()} save={(n,a)=>{
         session.current?.profile(n,a);
         dialog.current?.close();
       }}/>:panel==="history"&&game?<PlayHistory summary={summary} g={game} names={snap.names} me={snap.me} close={()=>dialog.current?.close()}/>:panel==="rules"?<Rules/>:panel==="room"&&snap?<div className="waiting room-panel">
