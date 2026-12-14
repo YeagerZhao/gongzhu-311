@@ -325,8 +325,29 @@ function VictoryArt({sweep}:{sweep:boolean}) {
     <svg viewBox="-180 -180 360 360" className="prize">
       <circle r="116" stroke="#ffe8ac" fill="none" strokeDasharray="1 5" strokeWidth="3"/>
       {sweep?<g>
-        <circle r="95" stroke="#ecbc6f" strokeWidth="2" fill="#201a46"/>
-        <circle r="89" stroke="#ffe4a5" fill="none"/>
+        <defs>
+          <radialGradient id="sweep-gem" cy=".42">
+            <stop stopColor="#9c549b"/><stop offset=".48" stopColor="#582968"/><stop offset="1" stopColor="#1d103e"/>
+          </radialGradient>
+          <linearGradient id="sweep-gold" x1="0" y1="0" x2=".3" y2="1">
+            <stop stopColor="#fff9d0"/><stop offset=".35" stopColor="#f9ba55"/><stop offset=".58" stopColor="#fff5ba"/><stop offset="1" stopColor="#db8531"/>
+          </linearGradient>
+        </defs>
+        <circle r="99" stroke="url(#sweep-gold)" strokeWidth="4" fill="url(#sweep-gem)"/>
+        <g className="sweep-ring" fill="none" stroke="#ffd794">
+          <circle r="92" strokeDasharray="1 5" strokeWidth="3"/>
+          {cards.map((c,i)=><g key={c} transform={"rotate("+22.5*i+")"}>
+            <path d="M-17-85Q0-78 17-85L0-91Z" fill="#c87dca" fillOpacity=".27" strokeWidth=".65"/>
+            <path d="M0-97 3-91 0-86-3-91Z" fill="#ffe49d"/>
+          </g>)}
+        </g>
+        <circle r="82" stroke="#f7d594" strokeWidth=".9" fill="none"/>
+        <g className="sweep-crown" fill="url(#sweep-gold)">
+          <path d="M-25-65-12-56 0-76 12-56 25-65 19-47H-19Z"/>
+          <path d="M0-65 5-57 0-51-5-57Z" fill="#931e53" stroke="#fff1bd"/>
+          <path d="M-17-43H17" stroke="#ffd58a" strokeWidth="3" strokeLinecap="round"/>
+          {["♠","♥","♦","♣"].map((icon,i)=><text key={icon} x={[-51,-34,34,51][i]} y={i===0||i===3?-31:-44} fontSize="17" textAnchor="middle" fill={i===0||i===3?"#ffe6a8":"#ff9b89"}>{icon}</text>)}
+        </g>
         {cards.map((c,i)=><g key={c} transform={"rotate("+22.5*i+") translate(0 -135)"}>
           <g className="orbit-card" style={{animationDelay:(.07*i)+"s"}}>
             <rect x="-20" y="-31" width="40" height="62" rx="5" fill="#fffae9" stroke="#f9ba51" strokeWidth="2"/>
@@ -335,10 +356,11 @@ function VictoryArt({sweep}:{sweep:boolean}) {
             </g>
           </g>
         </g>)}
-        <g className="sweep-seal" textAnchor="middle" fill="#ffdf8b">
-          <path d="M-50 -43H-8L0 -51L8 -43H50M-50 40H50" stroke="#efb24d" fill="none" strokeWidth="2"/>
-          <text y="22" fontSize="72" fontFamily="Ma Shan Zheng, KaiTi, serif">大齐</text>
-          <text y="65" fontSize="15">十六张全收</text>
+        <g className="sweep-seal" textAnchor="middle" fill="#fff2c1">
+          <text y="24" fontSize="70" fontFamily="Ma Shan Zheng, KaiTi, serif" stroke="#682338" strokeWidth="3" paintOrder="stroke">大齐</text>
+          <path d="M-61 31Q0 41 61 31L51 54Q0 64-51 54Z" fill="#842356" stroke="#ffcf77" strokeWidth="1.6"/>
+          <text y="51" fontWeight="800" fontSize="15" letterSpacing="2">十六张全收</text>
+          <path d="M-24 65H-6L0 60L6 65H24L6 67L0 73L-6 67Z" fill="#ffc75c"/>
         </g>
       </g>:<g stroke="#641419" strokeWidth="5" strokeLinejoin="round">
         {[-1,1].map(side=><g key={side} transform={"scale("+side+" 1)"} className="cloud">
@@ -484,7 +506,7 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
     <PresenceNotice s={s}/>
     <div className="field">
       <div className="stamp"><span>第 {g.round} 局</span> <span>{g.count+1} / 13 轮</span></div>
-      {g.phase==="出牌"&&!bots[g.turn]&&(!s.presence||s.presence[g.turn]==="online")&&<TurnClock deadline={g.deadline} mine={mine} key={g.deadline}/>}
+      {g.phase==="出牌"&&!mine&&!bots[g.turn]&&(!s.presence||s.presence[g.turn]==="online")&&<TurnClock deadline={g.deadline} key={g.deadline}/>}
       {seats.map(i=>{
         const pos=dirs[(i-me+4)%4];
         const status=s.presence?.[i];
@@ -507,7 +529,7 @@ function TableGame({s,session,ledger,leave,edit}:{edit:()=>void;s:Snapshot;sessi
         {selling&&<><div className="clock"><progress max={duration} value={left}/> {Math.ceil(left/1000)} 秒</div>
         <p>{!available.length?"你没有可卖的牌":g.ready[me]?(pending.length?"已确认卖出":"已确认不卖"):available.map(c=><Mark key={c} c={c}/>)}</p>
 </>}
-      </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{suit?<span className={"lead-suit"+(red(suit)?" red":"")} role="img" aria-label={"本轮花色为"+suitNames[suit]}>{suit}</span>:<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
+      </div>:<div className="trick">{g.trick.map(p=><div key={p.card} className={"played "+dirs[(p.seat-me+4)%4]}><Card c={p.card} tier={g.sales[p.card]?.type}/>{p.auto&&<span className="autoplay">超时代出</span>}</div>)}{mine&&<div className={suit?"turn-center following":"turn-center"}><TurnClock deadline={g.deadline} mine key={g.deadline}/></div>}{suit?<span className={"lead-suit"+(red(suit)?" red":"")} role="img" aria-label={"本轮花色为"+suitNames[suit]}>{suit}</span>:!mine&&<div className="watermark"><Ornament/>311<Ornament/></div>}</div>}</div>
     </div>
     <div className="controls" aria-live="polite">
       {choosing&&<>
