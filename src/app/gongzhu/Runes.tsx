@@ -27,19 +27,39 @@ export function Modes({advanced,change,edit,pending=false}:{advanced:boolean;pen
 }
 export function LoadoutEditor({initial,save}:{initial:Loadout;save:(kit:Loadout)=>void}){
   const [items,set]=useState(initial.items),[overload,toggle]=useState(initial.overload);
+  const [extra,requestExtra]=useState<number|null>(null);
   const used=slots(items),cap=overload?9:7;
+  if(extra!==null)return <div className="kit-editor overload-prompt">
+    <h2>开启超载？</h2>
+    <p>装配「{runeNames[extra]}」需要 {slots([...items,extra])} 槽。开启后可用 9 槽，头像会显示火焰。</p>
+    <strong>本场每局得分和失分都会翻倍</strong>
+    <div className="actions"><button onClick={()=>requestExtra(null)}>取消</button>
+      <button className="primary" onClick={()=>{toggle(true);set([...items,extra]);requestExtra(null)}}>超载并装配</button></div>
+  </div>;
   return <div className="kit-editor"><h2>装配符文</h2>
     <div className="slot-meter" data-hot={overload}>{Array.from({length:cap},(_,i)=><i key={i} data-used={i<used}/>)}<b>{used} / {cap} 槽</b></div>
     <label><input type="checkbox" checked={overload} onChange={()=>toggle(!overload)}/>超载 · 多 2 槽，每局得分和失分都翻倍</label>
+    <small className="kit-cap" role="status">{used>cap?"超出 "+(used-cap)+" 槽，请卸下符文或重新开启超载。":used>=8?"上限 9 槽，再装配请先卸下符文。":!overload&&used>=5?"点 ＋ 可确认超载，最多装到 9 槽。":"本场配置开局后锁定，除保护外每枚仅用一次。"}</small>
     {runeNames.map((name,id)=>{
       const count=items.filter(x=>x===id).length,cost=id?2:3;
       return <div className="rune-row" key={id}><Sigil id={id}/><div><b>{name}</b> · {skillNames[id]} <em>{cost} 槽</em><small>{hints[id]}</small></div>
         <button aria-label={"卸下"+name} disabled={!count} onClick={()=>set(items.filter((_,i)=>i!==items.lastIndexOf(id)))}>−</button>
-        {count}<button aria-label={"装配"+name} disabled={used+cost>cap} onClick={()=>set([...items,id])}>＋</button></div>
+        {count}<button aria-label={"装配"+name} disabled={used+cost>9} onClick={()=>used+cost>cap?requestExtra(id):set([...items,id])}>＋</button></div>
     })}
-    <small>{used>cap?"请先卸下多出的符文":"整场锁定配置。除保护外，每枚仅用一次。只有超载标识公开。"}</small>
+    <small>开局后公开装配，使用次数仅自己可见。</small>
     <button className="primary" disabled={used>cap} onClick={()=>save({items,overload})}>保存配置</button>
   </div>
+}
+export function Equipped({kit,details=false}:{kit:Loadout;details?:boolean}){
+  const ids=Array.from(new Set(kit.items));
+  if(!ids.length)return details?<p className="rune-details">未装配符文</p>:null;
+  return <span className={details?"rune-details":"rune-strip"}>{ids.map(id=>{
+    const n=kit.items.filter(x=>x===id).length;
+    const name=runeNames[id]+(n>1?" ×"+n:"");
+    return <span key={id} aria-label={name+" · "+skillNames[id]}><Sigil id={id}/>
+      {details?<span><b>{name}</b> · {skillNames[id]}<small>{hints[id]}</small></span>:n>1?<sup>{n}</sup>:null}
+    </span>
+  })}</span>
 }
 export function RuneBag({g,me}:{g:Game;me:number}){
   const magic=g.magic!,kit=magic.kits[me];

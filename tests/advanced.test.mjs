@@ -23,7 +23,9 @@ test("7/9 slots, force then retract, public effects but private choices",()=>{
   assert(use(g,0,["","♠Q","♠Q"]));
   assert(!use(g,0,["","♠Q","♠Q"]));
   assert.deepEqual(view(g,1).pending[0],[]);
-  assert.deepEqual(view(g,1).magic.kits[0].items,[]);
+  assert.deepEqual(view(g,1).magic.kits[0].items,[0,1,2]);
+  assert.deepEqual(view(g,1).magic.kits[0].spent,[]);
+  assert.deepEqual(view(g,0).magic.kits[0].spent,[0]);
   assert(use(g,1,["♠Q","♠Q"]));
   assert.equal(g.phase,"出牌");g.turn=0;
   assert(legal(g).includes("♠Q"));
@@ -67,6 +69,6 @@ test("host controls mode, readiness, private kits and in-game lock",t=>{
   send(b,{type:"loadout",loadout:{items:[0,0,0],overload:false}});assert.equal(b.state.loadout.items[1],1);
   send(b,{type:"loadout",loadout:{items:[0,0,0],overload:true}});assert(a.state.flames[1]);
   send(b,{action:"ready"});send(a,{type:"start"});
-  assert.deepEqual(a.state.game.magic.kits[1].items,[]);
+  assert.deepEqual(a.state.game.magic.kits[1].items,[0,0,0]);
   send(a,{type:"mode",advanced:false});assert(r.advanced);
 });

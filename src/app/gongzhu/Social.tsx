@@ -1,5 +1,6 @@
 import { useCallback,useState, useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
 import type { Snapshot, SocialFeed, Reaction, Line } from "./room";
+import { Equipped } from "./Runes";
 import { Pig, Gift, moods, props } from "./Stickers";
 import "./social.css";
 
@@ -338,6 +339,7 @@ export function Social({s,swap,feed,target,react,edit,Seal}:Options){
         onClick={()=>{feed.post({type:"effect",to:target,item});close()}}>
         {mine?<Pig item={item}/>:<><Gift item={item}/><span>{name}</span></>}
       </button>)}</div>
+      {g?.magic&&<Equipped kit={g.magic.kits[target]} details/>}
       {!g&&!mine&&<button className="profile-link" onClick={()=>{swap(target);close()}}>{s.offered===s.members?.[target]?"取消换座邀请":"邀请换座"}</button>}
       {mine&&<button className="profile-link" onClick={()=>{close();edit()}}>修改昵称和头像</button>}
     </div>:null}

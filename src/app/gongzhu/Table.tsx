@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { starter,inSkill,type Loadout,legal, liveScore, score, wonMatch, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
 import { icons, room, savedSeats, type SavedSeat, type Snapshot } from "./room";
 import { Social } from "./Social";
-import { Modes,LoadoutEditor,RuneBag,SkillStep,RuneFlash } from "./Runes";
+import { Equipped,Modes,LoadoutEditor,RuneBag,SkillStep,RuneFlash } from "./Runes";
 import { Court } from "./Court";
 
 const points=(n:number)=>n>0?"+"+n:String(n);
@@ -236,7 +236,7 @@ function Rules(){
     <p><b>红猪</b>　有人累计达到 +1000 分或更高，也会结束整场。</p>
     <p><b>大齐</b>　有人同一局收齐 16 张分牌，也会结束整场。同一人同时达成红猪和大齐，只记大齐。</p>
     <h3>进阶模式</h3>
-    <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。整场配置保密，只有自己可查，灰色表示已用。</p>
+    <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。开局后显示各家的符文。点玩家信息框查看装配和效果。使用次数只有本人可见，自己的符文面板中灰色表示已用。</p>
     <p>卖牌后先决定是否强制卖（8 秒），再选择缩回或翻倍（15 秒）。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
     <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。红猪或大齐直接结束。其余情况下，所有达到 −1000 或更低的玩家都在 15 秒内选择「续一局」，各消耗一枚续命灯，保留总分再打一局。下一局可再次使用。</p>
     <h3>怎么看牌桌</h3>
@@ -524,7 +524,7 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
           <button className="seat-interact" aria-haspopup="dialog" aria-label={i===me?"发表情或修改资料":"和"+names[i]+"互动"} onClick={()=>react(i)}/>
           <span className="sold">{!!sold.length&&<span aria-label="卖牌">卖</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} boost={g.magic?.boosts[c]} played={played.has(c)}/>)}</span>
           <span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span>
-          <div className="seat-name"><b>{names[i]}</b>{status==="away"||status==="bot"?<small className="away">{status==="away"?"离线":"电脑代打"}</small>:(i===me||bots[i])&&<small>{i===me?"我":"电脑"}</small>}</div>
+          <div className="seat-name"><b>{names[i]}</b>{status==="away"||status==="bot"?<small className="away">{status==="away"?"离线":"电脑代打"}</small>:(i===me||bots[i])&&<small>{i===me?"我":"电脑"}</small>}{g.magic&&<Equipped kit={g.magic.kits[i]}/>}</div>
           <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
           <span className="score-round">本局 {points(round)}</span>
           <span className="collected">{!!g.pile[i].length&&<><span aria-label="收牌">收</span><Collected g={g} seat={i}/></>}</span>

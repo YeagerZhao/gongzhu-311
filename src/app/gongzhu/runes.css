@@ -63,24 +63,10 @@
  .gz .waiting{max-width:min(530px,55vw)}
 }
 @media(orientation:portrait) and (max-width:760px){
- .gz .field .player:is(.top,.self),.gz .field .player:is(.top,.self):has(.card-info){width:max-content;min-width:min(48vw,180px);max-width:62vw;grid-template-columns:auto auto auto;justify-content:center;column-gap:5px;row-gap:2px;padding:7px 9px;border-radius:16px;background:linear-gradient(145deg,#103e35,#062d2a);border-color:#c9ad6a7d;box-shadow:0 4px 10px #041f1d4a}
- .gz .field .player:is(.top,.self) .social-face{grid-area:2/1/4/2}
- .gz .field .player:is(.top,.self) .seal{width:clamp(30px,9vw,40px);height:auto}
- .gz .field .player:is(.top,.self) .seat-name{grid-area:2/2/3/4;font-size:14px;align-self:end}
- .gz .field .player:is(.top,.self) :is(.score-total,.score-round){font-size:clamp(10px,3.15vw,13px);grid-row:3;white-space:nowrap}
- .gz .field .player:is(.top,.self) .score-total{grid-column:2;color:#ffda8c;justify-self:end}
- .gz .field .player:is(.top,.self) .score-round{grid-column:3;justify-self:start}
- .gz .field .player:is(.top,.self) .sold:empty{display:none}
- .gz .field .player:is(.top,.self) .collected{grid-row:4}
  .gz .field .player.active{border-color:#ffcf7e}
- .gz .board .my-pile{width:min(24%,125px);right:0;bottom:5px}
- .gz .field .player:is(.top,.self) .score-round{color:#c9dfd5}
- .gz .field .player:is(.top,.self) .score-total.danger{color:#ff9490}
  .gz .rune-flash{inset:22% 5% auto;gap:4px}
  .gz .rune-flash span{padding:5px 7px;font-size:12px}
  .gz .rune-flash .sigil{width:21px;height:21px}
- .gz .field .stamp{max-width:21%;font-size:11px;left:1%}
- .gz .field .player:is(.left,.right){border-radius:14px;border-color:#c9ad6a59}
  .gz .kit-editor .rune-row{gap:4px;font-size:12px;padding:8px 0}
  .gz .rune-row .sigil{width:23px;height:23px}
  .gz .rune-row button{min-width:30px}
@@ -108,4 +94,92 @@
  .gz .skill-people b{display:none}
  .gz .skill-step{width:74%}
  .gz .skill-step>.sigil{display:none}
+}
+.gz .kit-editor .kit-cap{color:var(--gold);text-align:center;margin:4px auto 10px}
+.gz .overload-prompt{text-align:center;padding:12px 4px}
+.gz .overload-prompt strong{color:#ffa087}
+.gz .overload-prompt p{margin:20px auto 10px;max-width:27em}
+.gz .rune-strip,.gz .rune-strip>span{display:inline-flex;align-items:center;gap:1px}
+.gz .rune-strip{pointer-events:none;flex:none}
+.gz .rune-strip sup{font-size:10px;color:#fff1c2;font-weight:700}
+.gz .rune-strip .sigil{width:16px;height:16px}
+.gz .rune-details{display:grid;gap:6px;margin:9px 7px 2px;padding-top:8px;border-top:1px solid #e0c48242;font-size:12px;color:#ffe0a1}
+.gz .rune-details>span{display:flex;align-items:center;gap:7px}
+.gz .rune-details .sigil{width:20px;height:20px}
+.gz .rune-details small{display:block;color:#c3dbd2;font-size:11px;line-height:1.35}
+.gz .reaction-menu:has(.rune-details){max-height:calc(100dvh - 14px);overflow:auto;width:min(316px,95vw)}
+.gz .reaction-menu:has(.rune-details):not(.mine) .reaction-grid{grid-template-columns:repeat(4,1fr)}
+.gz .reaction-menu:has(.rune-details):not(.mine) .reaction-grid button{font-size:12px}
+.gz .reaction-menu:has(.rune-details):not(.mine) .reaction-grid svg{width:36px}
+@media(orientation:portrait) and (max-width:760px){
+ /* Keep the upper and lower seats in the middle column. Scores stay in the
+    flow, while the card groups use the open space on each side. */
+ .gz .field .player:is(.top,.self){justify-content:center;background:linear-gradient(145deg,#103e35,#062d2a);border-color:#c9ad6a7d;box-shadow:0 4px 10px #041f1d4a}
+ .gz .field .player:is(.top,.self) .social-face{grid-area:2/1/4/2}
+ .gz .field .player:is(.top,.self) .seat-name{grid-area:2/2/3/4;align-self:end}
+ .gz .field .player:is(.top,.self) :is(.score-total,.score-round){grid-row:3;white-space:nowrap}
+ .gz .field .player:is(.top,.self) .score-total{grid-column:2;color:#ffda8c;justify-self:end}
+ .gz .field .player:is(.top,.self) .score-round{grid-column:3;justify-self:start;color:#c9dfd5}
+ .gz .field .player:is(.top,.self) .sold:empty{display:none}
+ .gz .field .player:is(.left,.right){border-radius:14px;border-color:#c9ad6a59}
+ .gz .board .field .player.self:has(.sold .card-info),.gz .board .field .player.self{margin-top:7px}
+ .gz .board .field .player.top:has(.sold .card-info,.collected .card-info){margin-top:0}
+ .gz .board .field .player.top{margin-bottom:6px}
+ .gz .board .field .player .social-face[data-hot=true]:before{inset:-6px -4px -4px}
+ .gz .board .field .player:is(.left,.right) .sold:not(:empty){margin-bottom:8px}
+ .gz .board .field .player:is(.left,.right) .collected{flex-direction:column;gap:1px}
+ .gz .board .field .player:is(.left,.right) .pile-cards{gap:1px}
+ .gz .board .field .player:is(.left,.right) .pile-cards .pile-item{width:clamp(10px,3vw,17px)}
+ .gz .board .field .player:is(.left,.right):has(.pile-item) .collected>span:first-child{display:none}
+ .gz .board .field .player .sold .sale-wrap button,.gz .board .field .player .sold .sale-wrap .mini-card{max-width:100%}
+ .gz .board .pile-line{gap:1px}
+ .gz .board .pile-cards .mini-card{height:clamp(20px,5.7vw,25px)}
+ .gz .board .field:has(.auction) .player.self .sold:not(:empty){left:calc(100% + 4px);right:auto}
+ .gz:has(.board){padding-top:49px;padding-bottom:max(13px,env(safe-area-inset-bottom))}
+ .gz:has(.board) header{top:5px}
+ .gz:has(.board) header strong{display:none}
+ .gz .board{height:100%;--seat-w:clamp(140px,45vw,208px);--rail:calc((99vw - var(--seat-w) - 22px)/2)}
+ .gz .board .field .player:is(.top,.self){
+   min-width:0;width:var(--seat-w);max-width:none;border-radius:13px;line-height:1.3;
+   padding:5px 3px;column-gap:4px;row-gap:1px;grid-template-columns:auto auto auto;align-self:center
+ }
+ .gz .board .field .player:is(.top,.self) .seal{width:clamp(25px,8vw,36px);height:auto}
+ .gz .board .field .player:is(.top,.self) .seat-name{font-size:clamp(12px,3.45vw,15px);gap:1px 3px}
+ .gz .board .field .player:is(.top,.self) :is(.score-total,.score-round){font-size:clamp(10px,3vw,13px)}
+ .gz .field .stamp{left:0;top:0;font-size:clamp(10px,2.9vw,12px);line-height:1.25;max-width:var(--rail);width:var(--rail);justify-content:center;gap:0 4px}
+ .gz .field .player:is(.top,.self) :is(.sold,.collected):not(:empty){position:absolute;grid-area:auto;flex-wrap:nowrap;width:var(--rail);max-width:none;margin:0;gap:2px}
+ .gz .field .player:is(.top,.self) .sold:not(:empty){right:calc(100% + 4px);top:50%;transform:translateY(-50%);display:flex}
+ .gz .field .player.top .sold:not(:empty){top:clamp(28px,7.6vw,34px);transform:none}
+ .gz .field .player.top .collected:not(:empty){left:calc(100% + 4px);top:0;display:flex}
+ .gz .field .player.top .pile-cards{gap:2px}
+ .gz .field .player.top .pile-line{justify-content:flex-start}
+ .gz .field .player:is(.top,.self) .mini-card{height:clamp(21px,5.8vw,25px)}
+ .gz .field .player:is(.left,.right){width:21.7%;max-width:none;top:50%;bottom:auto;transform:translateY(-50%);margin:0}
+ .gz .field .player.left{left:.5%}
+ .gz .field .player.right{right:.5%}
+ .gz .field .player:is(.left,.right) .seat-name{font-size:clamp(11px,3.2vw,14px);gap:2px}
+ .gz .field .player:is(.left,.right) .rune-strip{width:100%;justify-content:center}
+ .gz .rune-strip .sigil{width:clamp(12px,3.45vw,16px);height:clamp(12px,3.45vw,16px)}
+ .gz .board .field .trick{--played:min(16.45cqw,calc((100cqh - 16px)/3.72),96px)}
+ .gz .board .following .my-turn strong{font-size:clamp(10px,calc(var(--played)*.27),19px);letter-spacing:0}
+ .gz .controls{gap:4px;margin-bottom:7px}
+ .gz .board .my-pile:not(:has(.pile-cards)){display:none}
+ .gz .board .my-pile{width:var(--rail);bottom:1px;right:1px}
+ .gz:has(.trick) .chat-dock:not(:has(.quick-input:focus)){translate:0 51px}
+}
+@media(orientation:portrait) and (max-width:365px){
+ .gz .board .field .player:is(.top,.self){column-gap:2px}
+ .gz .field .player .seat-name small{font-size:9px;padding:0 2px}
+ .gz .field .player:is(.left,.right) .score-total{font-size:11px}
+ .gz .field .player:is(.left,.right) :is(.sold,.collected){gap:1px}
+ .gz .field .player:is(.left,.right) .chip.mini-card{height:21px;font-size:10px}
+ .gz .board .field .player:is(.top,.self) :is(.score-total,.score-round){letter-spacing:-.03em}
+}
+@media(orientation:portrait) and (max-height:630px){
+ .gz .board .field .player:is(.left,.right){top:53%}
+ .gz .board .field .player:is(.left,.right) .sold:not(:empty){margin-bottom:5px}
+ .gz .board .field .player:is(.left,.right) .chip.mini-card{height:20px}
+ .gz .board .field .player.top .pile-item .mini-card{height:20px}
+ .gz .board .field .player:is(.left,.right) .score-round{font-size:10px}
+ .gz .board .field .player:is(.left,.right) .pile-cards .mini-card{height:20px}
 }

@@ -333,7 +333,7 @@ export function view(g:Game,i:number) {
   const n=g.phase==="天"?1:g.phase==="发牌"?Math.max(1,Math.min(12,13-Math.ceil((g.deadline-Date.now())/150))):13;
   const sales=Object.fromEntries(Object.entries(g.sales).filter(([c,s])=>
     n===13 || g.hands[s.owner].slice(0,n).includes(c)));
-  const magic=g.magic&&{...g.magic,kits:g.magic.kits.map((k,j)=>j===i?k:{overload:k.overload,items:[],spent:[]})};
+  const magic=g.magic&&{...g.magic,kits:g.magic.kits.map((k,j)=>j===i?k:{overload:k.overload,items:[...k.items],spent:[]})};
   return {...g,...(magic?{magic}:{}),sales,turn:inSkill(g)||["天","发牌","地","卖"].includes(g.phase)?-1:g.turn,
     hands:g.hands.map((h,j)=>i===j?h.slice(0,n):Array(Math.min(n,h.length)).fill("")),
     pending:g.pending.map((p,j)=>i===j?[...p]:[]),ready:g.ready.map((r,j)=>i===j&&r)};
