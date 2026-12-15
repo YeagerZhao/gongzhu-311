@@ -4,7 +4,7 @@ import { Equipped } from "./Runes";
 import { Pig, Gift, moods, props } from "./Stickers";
 import "./social.css";
 
-type Options={swap:(i:number)=>void;s:Snapshot;feed:SocialFeed;target:number|null;react:(i:number|null)=>void;edit:()=>void;Seal:ComponentType<{seat:number}>};
+type Options={swap:(i:number)=>void;s:Snapshot;feed:SocialFeed;target:number|null;react:(i:number|null)=>void;edit:()=>void;Seal:ComponentType<{seat:number}>;turnFx:boolean;setTurnFx:(on:boolean)=>void};
 type Event=Reaction & {key:number;at:number;until:number;back?:number;quiet?:boolean};
 type Point={left:number;top:number};
 const face=(i:number)=>document.querySelector<HTMLElement>('.gz .social-face[data-seat="'+i+'"]');
@@ -21,16 +21,12 @@ function GiftFlight({event:e}:{event:Event}){
     const jitter=((e.key%5)-2)*4;
     const x=beer?start.left+dx*.65:end.left+jitter,y=beer?start.top+dy*.65:end.top;
     const duration=span[e.item],touch=duration*.52;
-    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     const position=(x:number,y:number,angle:number,size:number)=>"translate("+x+"px,"+y+"px) translate(-50%,-50%) rotate("+angle+"deg) scale("+size+")";
     const animations:Animation[]=[];
     const animate=(node:Element,frames:Keyframe[],len:number,delay=0)=>{
       animations.push(node.animate(frames,{duration:len,delay,fill:"both",easing:"linear"}));
     };
-    if(reduced){
-      animate(el.children[0],[{transform:position(end.left,end.top,0,.75),opacity:1},{transform:position(end.left,end.top,0,.75),opacity:0}],600);
-      return ()=>animations.forEach(a=>a.cancel());
-    }
+    // The flight shows who sent the gift. The in-game effects switch controls it.
     const flight=(from:Point,side:number)=>{
       const tx=x+side*17,ty=y-(e.item===2?18:0);
       const arc=Math.min(92,Math.hypot(dx,dy)*.22);
@@ -132,10 +128,10 @@ function useRemaining(deadline:number){
   },[deadline]);
   return Math.max(0,Math.ceil((deadline-Math.max(now,Date.now()))/1000));
 }
-function setting(key:string){
+export function setting(key:string){
   try{return localStorage.getItem("gz."+key)!=="off"}catch{return true}
 }
-export function Social({s,swap,feed,target,react,edit,Seal}:Options){
+export function Social({s,swap,feed,target,react,edit,Seal,turnFx,setTurnFx}:Options){
   const g=s.game,me=s.me,mine=target===me,settling=g?.phase==="结算";
   const seats=g?"":s.members?.join(",");
   const [open,toggle]=useState(false),[draft,write]=useState("");
@@ -158,9 +154,10 @@ export function Social({s,swap,feed,target,react,edit,Seal}:Options){
   const count=Array.from(draft).length;
   function openChat(){badge(0);stick.current=true;react(null);toggle(true)}
   const close=useCallback(()=>{toggle(false);react(null)},[react]);
-  function preference(key:string,on:boolean){
+  function preference(key:"fx"|"turn"|"text",on:boolean){
     try{localStorage.setItem("gz."+key,on?"on":"off")}catch{/* session only */}
-    if(key==="fx"){fx(on);draw([])}else{show(on);chat([])}
+    if(key==="turn")setTurnFx(on);
+    else if(key==="fx"){fx(on);draw([])}else{show(on);chat([])}
   }
   useEffect(()=>feed.listen(packet=>{
     const {line,effect}=packet;
@@ -327,6 +324,7 @@ export function Social({s,swap,feed,target,react,edit,Seal}:Options){
       <div className="chat-options">
         <label><input type="checkbox" checked={showText} onChange={()=>preference("text",!showText)}/>消息气泡</label>
         <label><input type="checkbox" checked={showFx} onChange={()=>preference("fx",!showFx)}/>互动特效</label>
+        <label title="轮到你出牌时，牌桌轻抖一次，金色边框明暗交替"><input type="checkbox" checked={turnFx} onChange={()=>preference("turn",!turnFx)}/>开局提醒</label>
         {count>250&&<span>{count} / 300</span>}
       </div>
       {!g?.over?composer(false):<small>本场已结束</small>}

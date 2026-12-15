@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { special,starter,inSkill,type Loadout,legal, liveScore, score, wonMatch, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
 import { icons, room, savedSeats, type SavedSeat, type Snapshot } from "./room";
-import { Social } from "./Social";
+import { Social,setting } from "./Social";
 import { Equipped,Modes,LoadoutEditor,RuneBag,SkillStep,RuneFlash } from "./Runes";
 import { Court } from "./Court";
 
@@ -601,6 +601,7 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
 }
 
 export default function Table() {
+  const [turnFx,setTurnFx]=useState(true);
   const [advanced,mode]=useState(false);
   const [switching,switchMode]=useState<boolean|null>(null);
   const [kit,equip]=useState<Loadout>(starter);
@@ -632,6 +633,7 @@ export default function Table() {
   const dialog=useRef<HTMLDialogElement>(null);
   const session=useRef<ReturnType<typeof room>|null>(null);
   useEffect(()=>{
+    setTurnFx(setting("turn"));
     const id=location.hash.slice(1);
     if(id)setInvite(id.toUpperCase());
     remember(savedSeats(id.toUpperCase()));
@@ -721,8 +723,9 @@ export default function Table() {
   const deadline=snap&&<div className="validity">{expired?"房间到期，打完本局结束":(soon?"不足 10 分钟 · ":"链接有效期 5 小时 · ")+new Date(snap.expires).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" 到期"}</div>;
   const edit=()=>open("profile");
   const social=snap&&!snap.error&&snap.me>=0&&snap.match!==undefined&&session.current?.feed?
-    <Social key={snap.match} feed={session.current.feed} swap={i=>session.current?.manage("changeSeat",{seat:i,id:snap.members?.[i]??-1})} s={snap} target={target} react={react} edit={edit} Seal={Seal}/>:null;
-  return <main className="gz">
+    <Social key={snap.match} feed={session.current.feed} swap={i=>session.current?.manage("changeSeat",{seat:i,id:snap.members?.[i]??-1})} s={snap} target={target} react={react} edit={edit} Seal={Seal} turnFx={turnFx} setTurnFx={setTurnFx}/>:null;
+  const myTurn=game?.phase==="出牌"&&game.turn===snap?.me;
+  return <main className="gz" data-turn={myTurn?(turnFx?"live":"still"):undefined}>
     <div className="suits" aria-hidden="true">{["♠","♥","♣","♦"].map(s=><i key={s}>{s}</i>)}</div>
     <header>{home?<a href="https://www.yeagerzhao.com/zh/product">‹　我的项目</a>:<button onClick={()=>snap&&!snap.error?open("exit"):exit()}>‹　离桌</button>}
       {!home&&<strong>311 宿舍拱猪</strong>}

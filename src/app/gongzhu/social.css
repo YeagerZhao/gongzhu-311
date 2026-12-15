@@ -29,8 +29,8 @@
 .gz .chat-line.own>div>div{background:#ffe0a3;border-radius:12px 2px 12px 12px}
 .gz .chat-empty{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;color:#f4dda8}
 .gz .chat-empty small,.gz .chat-sheet>small{display:block;text-align:center;color:#c2decb}
-.gz .chat-options{display:flex;align-items:center;padding:6px 10px;gap:12px;color:#c6e4d8;font-size:12px}
-.gz .chat-options label{display:flex;align-items:center;gap:5px;min-height:28px;cursor:pointer}
+.gz .chat-options{display:flex;flex-wrap:wrap;align-items:center;padding:6px 10px;gap:0 12px;color:#c6e4d8;font-size:12px}
+.gz .chat-options label{display:flex;align-items:center;gap:5px;min-height:28px;cursor:pointer;white-space:nowrap}
 .gz .chat-options input{margin:0;padding:0;width:16px;height:16px;min-height:0;accent-color:var(--gold)}
 .gz .chat-options span{margin-left:auto}
 .gz .chat-sheet form{display:flex;align-items:center;gap:8px;padding:0 8px}

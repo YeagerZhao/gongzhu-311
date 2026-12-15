@@ -158,12 +158,19 @@
 .gz .opponent-clock .turn-clock{--dial:calc(var(--played)*.78);color:#d1e8d6}
 .gz .opponent-clock .urgent{color:#ff9785}
 .gz .opponent-clock.left{left:0}.gz .opponent-clock.right{right:0}.gz .opponent-clock.top{top:0}
-.gz:has(.my-turn):after{border-color:#ffdd80;outline-color:#ffce6a94;box-shadow:inset 0 0 17px #ffc35769,0 0 9px #ffda6770}
-.gz:has(.my-turn) .player.self{outline:2px solid #ffe5a6;outline-offset:2px;box-shadow:0 0 24px #ffc45072}
-@media(prefers-reduced-motion:no-preference){
- .gz:has(.my-turn):after{animation:turn-glow 1.8s ease-in-out infinite alternate}
+.gz[data-turn]:after{border-color:#ffdd80;outline-color:#ffce6a94;box-shadow:inset 0 0 17px #ffc35769,0 0 9px #ffda6770}
+.gz[data-turn] .player.self{outline:2px solid #ffe5a6;outline-offset:2px;box-shadow:0 0 24px #ffc45072}
+/* Keep the fixed gift and chat layers in viewport coordinates during the nudge. */
+.gz[data-turn=live]{animation:turn-arrival .28s ease-out}
+@keyframes turn-arrival{
+ 0%,100%{left:0;top:0}
+ 15%{left:-3px;top:1px}
+ 33%{left:3px;top:-2px}
+ 52%{left:-2px;top:1px}
+ 73%{left:1px;top:0}
 }
-@keyframes turn-glow{to{border-color:#fff4bf;box-shadow:inset 0 0 30px #ffbf4b88,0 0 13px #ffda67ac;outline-color:#ffe9a6}}
+.gz[data-turn=live]:after{border-color:#fff2b3;outline-color:#ffdb86;box-shadow:inset 0 0 10px #ffcf65a8,inset 0 0 36px #ffb4378f,0 0 12px #ffd263ab;animation:turn-glow 2.4s ease-in-out infinite}
+@keyframes turn-glow{0%,100%{opacity:1}50%{opacity:.38}}
 .gz .clock-notice{position:sticky;top:0;background:#103e39;padding:4px 0 8px;color:#ffe2a7}
 .gz .autoplay{position:absolute;top:-6px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 4px;background:#813127;border-radius:4px;font-size:11px}
 
@@ -502,7 +509,7 @@
  .gz .player:is(.left,.right):has(.card-info){top:64px;bottom:52px;height:fit-content;margin-block:auto;transform:none}
  .gz .player .seal{width:23px;height:23px}
 }
-@media(prefers-reduced-motion:reduce){.gz *{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.gz *:not(.rune-flash){animation:none!important;transition:none!important}}
 
 /* The edit control sits above the seat's score-drawer button. */
 .gz .edit-avatar,.gz .chairs .edit-avatar{
