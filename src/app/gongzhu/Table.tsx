@@ -343,6 +343,42 @@ function PigStrike() {
     <path className="snort" d="M6 80L-40 48L-9 78L-67 83L-6 94L-36 115L6 104Z" fill="#fee1bd"/>
   </svg>;
 }
+function RedPigDrop() {
+  return <svg className="red-drop" viewBox="-180 -142 360 240" aria-hidden="true" stroke="#641419" strokeWidth="5" strokeLinejoin="round">
+    {[-1,1].map(side=><g key={side} transform={"scale("+side+" 1)"}>
+      <g className="red-dust" fill="#ce592d" stroke="#ffbd66" strokeWidth="3" strokeLinecap="round">
+        <path d="M56 87H162Q181 74 153 72C176 49 129 33 118 58C99 22 52 40 56 87Z"/>
+        <path d="M95 79Q85 49 115 71Q129 44 145 63Q150 71 136 72M125 99H162" stroke="#862a21" fill="none"/>
+        <path d="M114 33L150 8L128 37L163 31L140 46Z" stroke="none" fill="#ffce81"/>
+      </g>
+    </g>)}
+    <g className="red-pig">
+      <path d="M-72 -29Q-135 -123 -82 -109L0 -68L82 -109Q135 -123 72 -29Z" fill="#f94130" stroke="#ffce67"/>
+      <path d="M-78 -29Q-119 -97 -80 -91L-47 -62M78 -29Q119 -97 80 -91L47 -62" fill="#a31c26"/>
+      <path d="M-94 -9Q-86 -90 0 -91T94 -9C120 107 -120 107 -94 -9Z" fill="#e83028" stroke="#ffd473"/>
+      <path d="M-84 -18Q-50 -125 67 -49Q-9 -80 -84 -18Z" stroke="none" fill="#ff7051"/>
+      {[-1,1].map(side=><g key={side} transform={"scale("+side+" 1)"}>
+        <path d="M31 -46Q41 -32 62 -34" strokeWidth="7" strokeLinecap="round" fill="none"/>
+        <ellipse cx="47" cy="-12" rx="14" ry="17" fill="#3b1621" stroke="none"/>
+        <circle cx="42" cy="-19" r="6" fill="#fff9d8" stroke="none"/>
+        <circle cx="54" cy="-10" r="3" fill="#fff" stroke="none"/>
+        <path d="M36 -1Q48 -9 60 -3Q50 12 36 -1" fill="#a8e9ff" stroke="none"/>
+        <path d="M57 14h14" stroke="#ff9779" strokeWidth="11" strokeLinecap="round"/>
+      </g>)}
+      <path d="M-16 57Q-9 45 0 50Q9 45 16 57" strokeLinecap="round" strokeWidth="6" fill="none"/>
+      <g className="red-tear">
+        <path d="M60 -2C57 8 48 14 49 22C50 36 71 33 70 20Q68 12 60 -2Z" fill="#88dfff" stroke="#fff6dc" strokeWidth="2"/>
+        <path d="M59 12L56 19" stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
+      </g>
+      <ellipse rx="43" ry="29" cy="13" fill="#ff8261" stroke="#a41622"/>
+      <path d="M-16 5v14M16 5v14" strokeWidth="11" strokeLinecap="round"/>
+      <g className="red-crown">
+        <path d="M-38 -73L-46 -119L-19 -100L0 -131L19 -100L46 -119L38 -73Z" fill="#ffbd3a" stroke="#fff0a4"/>
+        <path d="M0 -108L10 -95L0 -82L-10 -95Z" stroke="none" fill="#ca2128"/>
+      </g>
+    </g>
+  </svg>;
+}
 function VictoryArt() {
   const cards=[...ranks.map(r=>"♥"+r),"♠Q","♦J","♣10"];
   return <div className="podium" aria-hidden="true">
@@ -414,11 +450,13 @@ function MatchFinale({s}:{s:Snapshot}) {
         {shown.map(i=><div className="target" data-kind={pigKind(g,i)} key={i}>
           {victory?<VictoryArt/>:<div className="impact">
             <Seal seat={s.avatars[i]}/>
+            {pigKind(g,i)==="红猪"?<RedPigDrop/>:<>
             <svg className="hit-marks" viewBox="0 0 100 100" aria-hidden="true">
               <path fill="#ff956e" d="M41 59L9 55L35 48L14 27L47 44L51 15L60 43L80 33L65 54L82 66L59 62L45 88Z"/>
               <path fill="#ffe4c0" d="M49 58L28 51L48 52L42 40L55 50L61 43L58 56Z"/>
             </svg>
             <PigStrike/>
+            </>}
           </div>}
           {!victory&&<span className="pig-kind">{pigKind(g,i)}</span>}
           <b>{victory&&<Seal seat={s.avatars[i]}/>}{s.names[i]}</b><span>累计 <strong>{points(g.totals[i])}</strong> 分</span>
@@ -443,7 +481,7 @@ function PresenceNotice({s}:{s:Snapshot}){
   const message=s.names.map((name,i)=>s.presence?.[i]==="away"?name+" 已离线":s.presence?.[i]==="bot"?name+" · 电脑代打":"").filter(Boolean).join("，");
   return message?<div className="presence-notice" role="status" key={message}>{message}</div>:null;
 }
-function TableGame({s,session,leave,react,showRunes}:{showRunes:()=>void;react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;leave:()=>void}) {
+function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;leave:()=>void}) {
   const {names,me,bots}=s;
   const g=s.game!;
   const [choice,select]=useState({trick:-1,card:""});
@@ -475,6 +513,7 @@ function TableGame({s,session,leave,react,showRunes}:{showRunes:()=>void;react:(
   const forced=g.count===0&&Object.keys(g.sales).find(c=>g.sales[c].owner===me&&g.sales[c].type==="强");
   const cards=g.hands[me];
   const hand=g.phase==="发牌"?cards:sortHand(cards);
+  const split=hand.length>8?Math.ceil(hand.length/2):hand.length;
   const suit=g.trick[0]?.card[0];
   const blocked=mine?cards.filter(c=>g.sales[c]&&!g.led.includes(c[0])&&(!suit||c[0]===suit)&&!playable.includes(c)):[];
   const hint=g.phase==="收牌"?(g.turn===me?"你":names[g.turn])+" 收下这一摞"
@@ -510,8 +549,7 @@ function TableGame({s,session,leave,react,showRunes}:{showRunes:()=>void;react:(
   }
   return <section className="board">
     <PresenceNotice s={s}/>
-    <RuneFlash g={g} names={names}/>
-    {choosing&&!!g.magic?.uses?.length&&<RuneNotice g={g} names={names} open={showRunes}/>}
+    {choosing&&!!g.magic?.uses?.length&&<RuneNotice g={g} names={names} avatar={i=><Seal seat={s.avatars[i]}/>}/>}
     {g.phase==="公布"||inSkill(g)?<div className="field rune-field"><div className="skill-people">{seats.map(i=><button key={i} onClick={()=>react(i)}><span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span><b>{i===me?"我":names[i]}</b></button>)}</div><SkillStep key={g.phase} g={g} names={names} me={me} send={session.send}>
         {g.phase!=="续局"&&<SaleSummary g={g} me={me} names={names}/>}
       </SkillStep></div>:<><div className="field">
@@ -568,8 +606,8 @@ function TableGame({s,session,leave,react,showRunes}:{showRunes:()=>void;react:(
       {quickSale?<small className="tier-note" data-tier={g.phase}>该阶段卖牌效果翻倍再翻倍</small>:timed&&!canSell&&<span>{g.phase==="发牌"?"每人 13 张":"等待公布"}</span>}
     </div>
     </>}
-    <div className="hand" aria-label="我的手牌">
-      {[hand.slice(0,7),hand.slice(7)].map((row,n)=><div key={n}>{row.map(c=>{
+    <div className="hand" data-count={hand.length} aria-label="我的手牌">
+      {[hand.slice(0,split),hand.slice(split)].map((row,n)=><div key={n}>{row.map(c=>{
         const enabled=selling?canSell&&!quickSale&&available.includes(c):choosing&&(!mine||playable.includes(c));
         const selected=choosing?pick===c:g.phase==="卖"&&g.pending[me].includes(c);
         const offer=available.includes(c)&&(!g.ready[me]||g.pending[me].includes(c));
@@ -764,7 +802,7 @@ export default function Table() {
       <p className="waiting-help">点空位移动，点座位互动或换座<br/>连续 10 分钟无人在线将散桌</p>
       {admin&&<div className="manage-room"><button onClick={()=>open("renew")}>更换邀请链接</button><button onClick={()=>open("dissolve")}>解散房间</button></div>}
     </section>}
-    {game&&session.current&&<TableGame s={snap} showRunes={()=>open("bag")} react={react} session={session.current} leave={()=>open("exit")}/>}
+    {game&&session.current&&<TableGame s={snap} react={react} session={session.current} leave={()=>open("exit")}/>}
     {social}
     <dialog className={panel==="profile"?"profile":panel==="history"?"history-drawer":panel==="rules"?"rulebook":["transfer","renew","dissolve","kick","exit"].includes(panel)?"confirmation":undefined}
       aria-label={panel==="history"?"本局出牌记录":panel==="profile"?"昵称和头像":undefined} ref={dialog} onClose={()=>show("")}

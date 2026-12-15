@@ -1,4 +1,4 @@
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {slots,targets,runeNames,skillNames,special,type Game,type RuneUse,type Move,type Loadout} from "./game";
 import "./runes.css";
 
@@ -72,19 +72,52 @@ function effectName(g:Game,u:RuneUse){
   if(u.id===2)return "翻倍 "+(u.card==="♥A"?"红桃":u.card);
   return "强制卖";
 }
-export function RuneNotice({g,names,open}:ActivityProps&{open:()=>void}){
+export function RuneNotice({g,names,avatar}:ActivityProps&{avatar:(seat:number)=>ReactNode}){
   const uses=g.magic!.uses;
-  const [index,show]=useState(0);
+  const bar=useRef<HTMLDivElement>(null);
+  const [active,select]=useState<{seat:number;id:number;x:number}|null>(null);
   useEffect(()=>{
-    if(uses.length<2)return;
-    const t=setInterval(()=>show(i=>(i+1)%uses.length),3000);
-    return ()=>clearInterval(t);
-  },[uses.length]);
-  const u=uses[index%uses.length];
-  return <button className="rune-notice" onClick={open} aria-label="查看本局技能">
-    <Sigil id={u.id}/><b>{names[u.seat]}</b><span>{effectName(g,u)}</span>
-    <small>{index+1} / {uses.length} ›</small>
-  </button>;
+    if(!active)return;
+    const outside=(e:PointerEvent)=>{if(!bar.current?.contains(e.target as Node))select(null)};
+    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape")select(null)};
+    document.addEventListener("pointerdown",outside);
+    document.addEventListener("keydown",escape);
+    return ()=>{
+      document.removeEventListener("pointerdown",outside);
+      document.removeEventListener("keydown",escape);
+    };
+  },[active]);
+  const selected=active?uses.filter(u=>u.seat===active.seat&&u.id===active.id):[];
+  const cards=selected.map(u=>u.card).filter((c):c is string=>!!c);
+  return <div className="rune-notice" ref={bar} role="group" aria-label="本局技能">
+    <div className="rune-line" onScroll={()=>select(null)}>
+      {Array.from(new Set(uses.map(u=>u.seat))).map(seat=>{
+        const mine=uses.filter(u=>u.seat===seat);
+        return <div className="rune-player" key={seat}>
+          {avatar(seat)}<b>{names[seat]}</b>
+          {Array.from(new Set(mine.map(u=>u.id))).map(id=>{
+            const count=mine.filter(u=>u.id===id).length;
+            const pressed=active?.seat===seat&&active.id===id;
+            return <button key={id} aria-label={names[seat]+" · "+skillNames[id]+(count>1?" ×"+count:"")} aria-expanded={pressed}
+              onClick={e=>{
+                const box=e.currentTarget.getBoundingClientRect();
+                select(pressed?null:{seat,id,x:box.left+box.width/2-bar.current!.getBoundingClientRect().left});
+              }}>
+              <Sigil id={id}/>{count>1&&<sup>{count}</sup>}
+            </button>;
+          })}
+        </div>;
+      })}
+    </div>
+    {active&&<div className="rune-info" role="status" style={{left:"clamp(min(50%, 124px), "+active.x+"px, max(50%, 100% - 124px))"}}>
+      <strong><Sigil id={active.id}/>{names[active.seat]} · {skillNames[active.id]}</strong>
+      {cards.length>0&&<div>{Array.from(new Set(cards)).map(c=>{
+        const n=cards.filter(card=>card===c).length;
+        return <span key={c} className={/[♥♦]/.test(c)?"warm-suit":""}>{c==="♥A"&&active.id===2?"全部红桃":c}{active.id===2?" ×"+2**n:""}</span>
+      })}</div>}
+      {runeNames[active.id]} · {hints[active.id]}
+    </div>}
+  </div>;
 }
 export function RuneBag({g,me,names}:ActivityProps&{me:number}){
   const magic=g.magic!,kit=magic.kits[me];
@@ -146,9 +179,7 @@ export function SkillStep({g,me,send,children,names}:ActivityProps&{me:number;ch
   </div>
 }
 export function RuneFlash({g,names}:ActivityProps){
-  const closing=g.phase==="结算";
-  if(!g.magic||(!closing&&(g.phase!=="出牌"||g.count>0)))return null;
-  const uses=g.magic.uses?.filter(u=>closing?u.id>=3:u.id<3);
+  const uses=g.magic?.uses?.filter(u=>u.id>=3);
   if(!uses?.length)return null;
   const players=Array.from(new Set(uses.map(u=>u.seat)));
   return <div className="rune-flash" role="status">{players.map(i=>{

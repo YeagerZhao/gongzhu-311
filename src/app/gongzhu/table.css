@@ -345,7 +345,10 @@
  .gz .player .sold{gap:2px}
  .gz .hand .enabled:not(.selected):hover{transform:translateY(-2px)}
  .gz .hand{flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;min-height:calc(var(--w)*2.84 + 10px)}
- .gz .hand>div{gap:3px}
+ .gz .hand>div{gap:clamp(3px,1vw,5px)}
+ .gz .hand[data-count="8"]{--w:min(11.15vw,7.7dvh)}
+ .gz .hand:has(>div:empty){min-height:calc(var(--w)*1.42)}
+ .gz .hand>div:empty{display:none}
  .gz .hand .selected{transform:translateY(-6px);outline-width:2px}
  .gz .card{font-size:calc(var(--w)*.32)}
  .gz .card b{left:2%}
@@ -421,12 +424,53 @@
 .gz .target b{font-size:1.22em;overflow-wrap:anywhere;max-width:90vw}
 .gz .target strong{font-size:1.35em;color:#ff8375;font-variant-numeric:tabular-nums}
 .gz .impact{width:calc(2.6 * var(--size));height:calc(1.82 * var(--size));position:relative;--hit:1.75s .4s 2}
-.gz .impact .seal{position:absolute;left:10%;top:27%;width:var(--size);height:var(--size);filter:drop-shadow(0 8px 8px #160711aa);animation:avatar-recoil var(--hit) both}
+.gz .impact .seal{display:block;position:absolute;left:10%;top:27%;width:var(--size);height:var(--size);filter:drop-shadow(0 8px 8px #160711aa);animation:avatar-recoil var(--hit) both}
 .gz .impact .seal>circle{stroke:#ef715e;stroke-width:5}
 .gz .pig-strike{position:absolute;left:42%;top:17%;width:60%;overflow:visible;filter:drop-shadow(0 8px 6px #1b080b88);animation:pig-charge var(--hit) both}
 .gz .target .pig-kind{font-size:.84em;letter-spacing:.1em;padding:2px 10px;border-radius:5px;background:#4a2322;color:#ffcfaa;border:1px solid #db846a8f}
 .gz .target[data-kind=红猪] .pig-kind{background:#b92b28;color:#fff2cd;border-color:#ff8b73}
-.gz .target[data-kind=红猪] .pig-strike{filter:saturate(2.9) hue-rotate(-10deg) drop-shadow(0 2px 6px #ff342855)}
+.gz .red-drop{position:absolute;left:12%;width:76%;top:-5%;overflow:visible;filter:drop-shadow(0 5px 6px #39041388)}
+.gz .red-pig,.gz .red-crown,.gz .red-dust{transform-box:fill-box;transform-origin:center;animation:red-drop var(--hit) both}
+.gz .red-crown{transform-origin:50% 100%;animation-name:crown-bounce}
+.gz .red-dust{animation-name:red-dust}
+.gz .red-tear{transform-box:fill-box;transform-origin:50% 0;animation:tear-wobble var(--hit) both}
+@keyframes tear-wobble{
+ 0%,100%{transform:rotate(-5deg)}
+ 30%{transform:rotate(15deg)}
+ 45%{transform:rotate(-22deg) scale(1.12,1.25)}
+ 60%{transform:rotate(12deg)}
+ 73%{transform:rotate(-9deg)}
+}
+.gz .target[data-kind=红猪] .impact .seal{left:35%;width:30%;height:auto;top:auto;bottom:0;z-index:1;transform-origin:50% 100%;animation-name:red-squash}
+@keyframes red-drop{
+ 0%,100%{transform:rotate(-4deg)}
+ 13%{transform:translateY(3%) rotate(4deg) scale(1.05,.93)}
+ 27%{transform:translateY(-9%) rotate(-5deg) scale(.93,.98);animation-timing-function:ease-in}
+ 39%{transform:translateY(-2%) scale(.98,1.04)}
+ 45%{transform:translateY(31%) scale(1.16,.78);animation-timing-function:ease-out}
+ 61%{transform:translateY(-5%) rotate(6deg)}
+ 74%{transform:translateY(4%) rotate(2deg) scale(1.03,.96)}
+ 86%{transform:translateY(-2%) rotate(-3deg)}
+}
+@keyframes red-squash{
+ 0%,38%,100%{transform:none}
+ 45%{transform:scale(1.32,.54) rotate(-5deg)}
+ 60%{transform:scale(.91,1.12) rotate(6deg)}
+ 73%{transform:scale(1.04,.92) rotate(-4deg)}
+ 85%{transform:rotate(2deg)}
+}
+@keyframes crown-bounce{
+ 0%,35%,100%{transform:none}
+ 49%{transform:translateY(-50%) rotate(18deg)}
+ 61%{transform:translateY(5%) rotate(-11deg)}
+ 70%{transform:translateY(-8%) rotate(6deg)}
+ 79%{transform:rotate(-4deg)}
+}
+@keyframes red-dust{
+ 0%,39%,75%,100%{opacity:0;transform:translate(-27px,28px) scale(.64)}
+ 45%{opacity:1;transform:translate(0,23px)}
+ 68%{opacity:0;transform:translate(12px,0) scale(1.04)}
+}
 .gz .target[data-kind=红猪] strong{color:#ffaca0}
 .gz .pig-nose,.gz .pig-ear{transform-box:fill-box;transform-origin:right center;animation:root-nose var(--hit) both}
 .gz .pig-ear{transform-origin:bottom left;animation-name:pig-ear}
@@ -589,7 +633,7 @@
  .gz .player:has(.seat-interact:hover) .social-face{box-shadow:0 0 0 2px var(--gold),0 0 12px #ffce6466}
 }
 /* Keep both end seats centered. Cards grow outwards without shrinking the trick. */
-@media(min-width:900px) and (min-height:601px) and (orientation:landscape){
+@media(min-width:761px) and (min-height:601px){
  .gz .field .player{
    border-color:#b196625c;background:linear-gradient(125deg,#103f37,#062e2b 80%);
    border-radius:15px;box-shadow:0 3px 9px #001a182e,inset 0 1px #fff6d719;
@@ -601,26 +645,30 @@
  .gz .field .player .score-total{font-size:16px}
  .gz .field .player:is(.top,.self),.gz .field .player:is(.top,.self):has(.card-info){
    width:216px;min-width:184px;max-width:250px;margin:0;min-height:62px;
-   grid-template-columns:44px 1fr 1fr;grid-template-rows:auto auto;padding:6px 11px;gap:1px 8px
+   grid-template-columns:auto 1fr 1fr;grid-template-rows:auto auto;padding:6px 11px;gap:2px 8px
  }
  .gz .field .player:is(.top,.self) .social-face{grid-area:1/1/3/2}
- .gz .field .player:is(.top,.self) .seat-name{grid-area:1/2/2/4;align-self:end}
+ .gz .field .player:is(.top,.self) .seat-name{grid-area:1/2/2/4;align-self:center}
  .gz .field .player:is(.top,.self) :is(.score-total,.score-round){grid-row:2;font-size:13px;line-height:20px;white-space:nowrap;align-self:start}
  .gz .field .player:is(.top,.self) .score-total{grid-column:2;justify-self:end}
  .gz .field .player:is(.top,.self) .score-round{grid-column:3;justify-self:start}
- .gz .field .player:is(.top,.self) :is(.sold,.collected):not(:empty){
+ .gz .field .player:is(.top,.self) .collected:not(:empty){
    position:absolute;grid-area:auto;top:50%;transform:translateY(-50%);margin:0;display:flex;gap:7px;
    flex-wrap:nowrap;width:max-content;max-width:none;align-items:center
  }
- .gz .field .player:is(.top,.self) .sold{right:calc(100% + 19px)}
- .gz .field .player:is(.top,.self) .sold>span:first-child{order:1}
- .gz .field .player:is(.top,.self) .collected{left:calc(100% + 19px)}
+ .gz .board .field .player:is(.top,.self):has(.sold:not(:empty)){width:max-content;min-width:216px;max-width:300px}
+ .gz .board .field .player:is(.top,.self):has(.sold:not(:empty)) .social-face{grid-area:1/1/2/2}
+ .gz .board .field .player:is(.top,.self):has(.sold:not(:empty)) .seal{width:32px;height:32px}
+ .gz .field .player:is(.top,.self) .sold{grid-area:2/1;gap:3px;margin:0}
+ .gz .field .player:is(.top,.self) .sold .mini-card{width:18px;height:23px;font-size:11px}
+ .gz .field .player:is(.top,.self) .collected{left:calc(100% + 12px)}
  .gz .field .player:is(.top,.self) .pile-line{justify-content:flex-start;gap:3px}
  .gz .field .player:is(.top,.self) .pile-item{width:20px}
  .gz .field .player:is(.top,.self) .collected .mini-card{height:25px;font-size:12px}
  .gz .field .player:is(.top,.self) :is(.sold,.collected)>span:first-child{font-size:13px}
  .gz .board .my-pile{display:none}
  .gz .field:has(.trick){margin-bottom:3px}
+ .gz .board .field .player:is(.top,.self):has(.sold .card-info,.collected .card-info){margin-top:0}
  .gz .field .trick{--played:min(13cqw,calc((100cqh - 28px) / 3.72),150px);width:calc(var(--played)*3.65)}
 }
 html:has(.gz),body:has(.gz){height:100%;overflow:hidden;overscroll-behavior:none}
