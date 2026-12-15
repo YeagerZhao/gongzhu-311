@@ -111,13 +111,13 @@ test("overload before stacked protection and victory before saves",()=>{
   assert.deepEqual(g.magic.uses,[{seat:0,id:3}]);
   const w=table([4],[4]);w.totals=[-1000,1000,0,0];
   w.pile[1]=[...ranks.map(r=>"♥"+r),"♠Q","♦J","♣10"];finish(w);
-  assert(wonMatch(w,1));assert.equal(pigKind(w,1),"");assert.equal(pigKind(w,0),"普通猪");
+  assert(wonMatch(w,1));assert.equal(pigKind(w,1),"");assert.equal(pigKind(w,0),"拱猪");
   assert.equal(w.over,true);assert.equal(w.phase,"结算");
 });
 test("four mixed penalties end together if anyone declines, without spending a lamp",()=>{
   const g=table([4],[4],[4],[4]);g.totals=[1000,-1000,1150,-1220];finish(g);
   assert.equal(g.phase,"续局");
-  assert.deepEqual([0,1,2,3].map(i=>pigKind(g,i)),["红猪","普通猪","红猪","普通猪"]);
+  assert.deepEqual([0,1,2,3].map(i=>pigKind(g,i)),["红猪","拱猪","红猪","拱猪"]);
   for(const i of [0,1,2])assert(use(g,i,["yes"]));
   assert.deepEqual(view(g,3).magic.uses,[]);
   assert(use(g,3,[""]));assert(g.over);assert(g.magic.kits.every(k=>!k.spent.length));assert(!g.magic.uses.length);

@@ -50,7 +50,7 @@ export function enchantedDeal(kits:Loadout[],now=Date.now()){
 export function inSkill(g:Game){return g.phase==="强制卖"||g.phase==="技能"||g.phase==="续局"}
 export function pigKind(g:Game,i:number){
   if(wonMatch(g,i))return "";
-  return g.totals[i]>=1000?"红猪":g.totals[i]<=-1000?"普通猪":"";
+  return g.totals[i]>=1000?"红猪":g.totals[i]<=-1000?"拱猪":"";
 }
 function losers(g:Game){return seats.filter(i=>pigKind(g,i))}
 // Each entry corresponds to a private slot. A public double never looks up the card holder.

@@ -254,7 +254,7 @@ test("settle the positive threshold only after trick 13, retaining simultaneous 
     assert.equal(g.over,over);
     assert.equal(wonMatch(g,0),false);
     assert.equal(pigKind(g,0),over?"红猪":"");
-    assert.equal(pigKind(g,1),other===-900?"普通猪":"");
+    assert.equal(pigKind(g,1),other===-900?"拱猪":"");
     assert.deepEqual(g.totals,[before+100,other-100,0,0]);
   }
 });

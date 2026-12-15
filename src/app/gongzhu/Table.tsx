@@ -246,14 +246,14 @@ function Rules(){
     <p><b>全红</b>　收齐 13 张红桃，红桃分由负转正。红桃 A 没卖时，红桃合计 +200 分。普通卖牌时合计 +400 分，天牌或地牌卖出时合计 +800 分。</p>
     <p><b>空变</b>　只收到变压器，得 +50 分。普通卖得 +100 分，天牌或地牌卖出得 +200 分。即使多收一张 0 分的红桃，也不算空变。</p>
     <h3>拱猪结局</h3>
-    <p>每局打满 13 轮后结算。累计到以下任一分数线就要受罚。红猪和普通猪可以同时出现，最多四人一起受罚。</p>
-    <p><b>普通猪</b>　累计 −1000 分或更低。</p>
+    <p>每局打满 13 轮后结算。累计到以下任一分数线就要受罚。红猪和拱猪可以同时出现，最多四人一起受罚。</p>
+    <p><b>拱猪</b>　累计 −1000 分或更低。</p>
     <p><b>红猪</b>　累计 +1000 分或更高。</p>
     <p><b>大齐</b>　一局收齐 16 张分牌就获胜，整场立即结束。即使同时触及分数线，也只记大齐。</p>
     <h3>进阶模式</h3>
     <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。开局后显示各家的符文。点玩家信息框查看装配和效果。已用的符文会变暗。点顶部「符文」可查看本局谁用了什么技能。</p>
     <p>卖牌结果先展示 2 秒。强制卖最多等 8 秒，首位点「使用」的人消耗一枚符文，随即结束选择。所有人都跳过也立即结束。电脑等真人跳过或超时再使用。接下来有 15 秒选择缩回和翻倍。两次选择都能看到已卖牌和卖牌人。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
-    <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。没有大齐时，红猪和普通猪都能用「苟一把」。所有受罚者都在 15 秒内同意，才会各消耗一枚续命灯，保留总分继续。有人缺灯、放弃或超时，整场结束，谁也不扣灯。</p>
+    <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。没有大齐时，红猪和拱猪都能用「苟一把」。所有受罚者都在 15 秒内同意，才会各消耗一枚续命灯，保留总分继续。有人缺灯、放弃或超时，整场结束，谁也不扣灯。</p>
     <h3>怎么看牌桌</h3>
     <figure className="table-example">
       <picture>
@@ -436,7 +436,7 @@ function MatchFinale({s}:{s:Snapshot}) {
   const winners=seats.filter(i=>wonMatch(g,i));
   const victory=winners.length>0;
   const shown=victory?winners:seats.filter(i=>pigKind(g,i));
-  const title=victory?"大齐获胜":shown.length===1?pigKind(g,shown[0])+"受罚":shown.length+" 人同时受罚";
+  const title=victory?"大齐获胜":shown.length>1?shown.length+" 人同时受罚":pigKind(g,shown[0])==="红猪"?"红猪受罚":"拱猪";
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -458,7 +458,7 @@ function MatchFinale({s}:{s:Snapshot}) {
             <PigStrike/>
             </>}
           </div>}
-          {!victory&&<span className="pig-kind">{pigKind(g,i)}</span>}
+          {!victory&&title!=="拱猪"&&<span className="pig-kind">{pigKind(g,i)}</span>}
           <b>{victory&&<Seal seat={s.avatars[i]}/>}{s.names[i]}</b><span>累计 <strong>{points(g.totals[i])}</strong> 分</span>
         </div>)}
       </div>
