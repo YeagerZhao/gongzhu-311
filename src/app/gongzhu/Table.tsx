@@ -751,7 +751,7 @@ export default function Table() {
     <div className="suits" aria-hidden="true">{["♠","♥","♣","♦"].map(s=><i key={s}>{s}</i>)}</div>
     <header>{home?<a href="https://www.yeagerzhao.com/zh/product">‹　我的项目</a>:<button onClick={()=>snap&&!snap.error?open("exit"):exit()}>‹　离桌</button>}
       {!home&&<strong>311 宿舍拱猪</strong>}
-      <nav>{game?.magic&&<button className="bag-link" onClick={()=>open("bag")}>符文{!!game.magic.uses?.length&&<sup aria-hidden="true">{game.magic.uses.length}</sup>}</button>}{running&&<button onClick={()=>open("room")}>{pending?"申请 "+pending:expired?"末局":soon?"即将到期":"房间"}</button>}{game&&<button aria-haspopup="dialog" onClick={()=>records(!["出牌","收牌","结算"].includes(game.phase))}>出牌记录</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
+      <nav>{game?.magic&&<button className="bag-link" onClick={()=>open("bag")}>符文</button>}{running&&<button onClick={()=>open("room")}>{pending?"申请 "+pending:expired?"末局":soon?"即将到期":"房间"}</button>}{game&&<button aria-haspopup="dialog" onClick={()=>records(!["出牌","收牌","结算"].includes(game.phase))}>出牌记录</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
     </header>
     {home&&<section className="lobby">
       <div className="art" role="img" aria-label="猪、羊、红桃和变压器四张特殊牌"/>

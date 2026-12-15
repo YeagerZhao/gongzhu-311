@@ -91,8 +91,6 @@
 .gz .rune-flash span{padding:8px 13px;color:#ffebbc;border:1px solid #d9b36d;background:#092b29f5;box-shadow:0 0 24px #e6ad4e60;border-radius:15px;font-weight:750}
 .gz .rune-flash b{color:#84ecd4;overflow-wrap:anywhere}
 .gz .rune-flash span{max-width:100%;overflow-wrap:anywhere}
-.gz .bag-link{position:relative}
-.gz .bag-link sup{position:absolute;top:1px;right:0;border-radius:10px;background:#a93429;color:#fff6d7;font-size:10px;padding:0 4px;line-height:1.4}
 .gz .rune-notice{--icon:27px;position:relative;z-index:8;flex:none;align-self:center;max-width:98%;font-size:14px}
 .gz .rune-line,.gz .rune-player,.gz .rune-info strong{display:flex;align-items:center}
 .gz .rune-line{overflow-x:auto;scrollbar-width:none;gap:8px;padding:1px}
