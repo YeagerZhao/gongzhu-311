@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from "react";
-import {slots,targets,runeNames,skillNames,special,type Game,type Move,type Loadout} from "./game";
+import {slots,targets,runeNames,skillNames,special,type Game,type RuneUse,type Move,type Loadout} from "./game";
 import "./runes.css";
 
 const hints=[
@@ -7,7 +7,7 @@ const hints=[
   "缩回自己卖出的一张牌。牌仍公开，恢复原值，可首轮出。",
   "猪、羊、变压器或全部红桃翻倍，可叠加，不揭示持有者。",
   "结算时累计分不高于 −900，每枚加 100 分。每局自动生效。",
-  "达到 −1000 时可续一局。所有出局者都要同意，红猪或大齐优先。"
+  "红猪和普通猪都能续局。所有受罚者都同意才各用一枚，大齐优先。"
 ];
 const paths=[
   "M7 25 27 5l8 8-20 20ZM21 24l12 12M9 12l-4-4m4 10H3m13-9V3",
@@ -46,31 +46,61 @@ export function LoadoutEditor({initial,save}:{initial:Loadout;save:(kit:Loadout)
         <button aria-label={"卸下"+name} disabled={!count} onClick={()=>set(items.filter((_,i)=>i!==items.lastIndexOf(id)))}>−</button>
         {count}<button aria-label={"装配"+name} disabled={used+cost>9} onClick={()=>used+cost>cap?requestExtra(id):set([...items,id])}>＋</button></div>
     })}
-    <small>开局后公开装配，使用次数仅自己可见。</small>
+    <small>开局后公开装配和已生效的技能。</small>
     <button className="primary" disabled={used>cap} onClick={()=>save({items,overload})}>保存配置</button>
   </div>
 }
-export function Equipped({kit,details=false}:{kit:Loadout;details?:boolean}){
+export function Equipped({kit,details=false}:{kit:Loadout&{spent:number[]};details?:boolean}){
   const ids=Array.from(new Set(kit.items));
   if(!ids.length)return details?<p className="rune-details">未装配符文</p>:null;
   return <span className={details?"rune-details":"rune-strip"}>{ids.map(id=>{
     const n=kit.items.filter(x=>x===id).length;
+    const used=kit.spent.filter(j=>kit.items[j]===id).length;
     const name=runeNames[id]+(n>1?" ×"+n:"");
-    return <span key={id} aria-label={name+" · "+skillNames[id]}><Sigil id={id}/>
-      {details?<span><b>{name}</b> · {skillNames[id]}<small>{hints[id]}</small></span>:n>1?<sup>{n}</sup>:null}
+    const state=id===3?"被动":used===n?"已用完":used?"剩 "+(n-used)+" 枚":"可用";
+    return <span key={id} data-used={used===n} aria-label={name+" · "+skillNames[id]+" · "+state}>
+      {!details&&used>0&&used<n?<>{Array.from({length:n},(_,j)=><span key={j} data-used={j<used}><Sigil id={id}/></span>)}</>:<Sigil id={id}/>}
+      {details?<span><b>{name}</b> · {skillNames[id]} · {state}<small>{hints[id]}</small></span>:n>1&&(!used||used===n)?<sup>{n}</sup>:null}
     </span>
   })}</span>
 }
-export function RuneBag({g,me}:{g:Game;me:number}){
+type ActivityProps={g:Game;names:string[]};
+function effectName(g:Game,u:RuneUse){
+  if(u.id===3)return "膨胀神劵 · 保护 +"+g.magic!.shield[u.seat];
+  if(u.id===4)return "苟一把 · 续一局";
+  if(u.id===1)return "缩回 "+u.card;
+  if(u.id===2)return "翻倍 "+(u.card==="♥A"?"红桃":u.card);
+  return "强制卖";
+}
+export function RuneNotice({g,names,open}:ActivityProps&{open:()=>void}){
+  const uses=g.magic!.uses;
+  const [index,show]=useState(0);
+  useEffect(()=>{
+    if(uses.length<2)return;
+    const t=setInterval(()=>show(i=>(i+1)%uses.length),3000);
+    return ()=>clearInterval(t);
+  },[uses.length]);
+  const u=uses[index%uses.length];
+  return <button className="rune-notice" onClick={open} aria-label="查看本局技能">
+    <Sigil id={u.id}/><b>{names[u.seat]}</b><span>{effectName(g,u)}</span>
+    <small>{index+1} / {uses.length} ›</small>
+  </button>;
+}
+export function RuneBag({g,me,names}:ActivityProps&{me:number}){
   const magic=g.magic!,kit=magic.kits[me];
-  return <div className="kit-editor"><h2>我的符文</h2>
+  return <div className="kit-editor">
+    <h2>本局技能</h2>
+    {magic.uses?.length?<div className="rune-log">{magic.uses.map((u,i)=>
+      <div key={i}><Sigil id={u.id}/><b>{names[u.seat]}{me===u.seat?"（我）":""}</b><span>{effectName(g,u)}</span></div>)}</div>
+    :!magic.events.length&&<p>本局还没有技能生效</p>}
+    {magic.events.length>0&&<p>本局效果 · {magic.events.join("　")}</p>}
+    <h2>我的符文</h2>
     <p>{kit.overload?"超载 · 本局得分和失分翻倍":"普通装配"} · {slots(kit.items)} / {kit.overload?9:7} 槽</p>
     {kit.items.map((id,j)=><div key={j} className="rune-row" data-used={kit.spent.includes(j)}><Sigil id={id}/><div><b>{runeNames[id]}</b> · {skillNames[id]}<small>{hints[id]}</small></div><span>{kit.spent.includes(j)?"已用":id===3?"被动":"可用"}</span></div>)}
     {!kit.items.length&&<p>未装配符文</p>}
-    {magic.events.length>0&&<p>本局效果 · {magic.events.join("　")}</p>}
   </div>
 }
-export function SkillStep({g,me,send,children}:{g:Game;me:number;children:ReactNode;send:(m:Move)=>void}){
+export function SkillStep({g,me,send,children,names}:ActivityProps&{me:number;children:ReactNode;send:(m:Move)=>void}){
   const kit=g.magic!.kits[me];
   const empty=kit.items.map(()=>""),[picks,set]=useState(empty),[now,tick]=useState(Date.now);
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),200);return ()=>clearInterval(t)},[]);
@@ -84,18 +114,19 @@ export function SkillStep({g,me,send,children}:{g:Game;me:number;children:ReactN
   };
   const one=kit.items.findIndex((_,j)=>targets(g,me,j).length);
   const sold=Object.keys(g.sales).length;
-  const forced=g.magic!.events.includes("强制卖");
+  const forced=g.magic!.uses?.filter(u=>u.id===0).map(u=>names[u.seat])??[];
+  const forceNote=forced.length?forced.join("、")+" 使用了强制卖":"";
   const title=save?"苟一把":preview?"卖牌结果":first?"强制卖":"缩回与翻倍";
-  const hint=save?"累计 "+g.totals[me]+" 分 · 所有出局者同意才续一局"
+  const hint=save?"累计 "+g.totals[me]+" 分 · 所有受罚者同意才续一局"
     :preview?(sold?"已卖 "+sold+" 张":"本局无人卖牌")
     :first?"使用后，剩余 "+(4-sold)+" 张全部卖出"
-    :forced?"强制卖已生效":"每枚符文选一张，再点取消";
+    :forceNote||"每枚符文选一张，再点取消";
   return <div className="skill-step">
     <h2>{title} <small>{left} 秒</small></h2>
     {children}
     {preview?<div className="skill-status" role="status">{hint}</div>
-    :done||sent===g?<p>{done?"等待其他玩家选择":"正在提交…"}</p>:<>
-      <div className="skill-status">{hint}</div>
+    :done||sent===g?<p>{forceNote&&<>{forceNote}<br/></>}{done?"等待其他玩家选择":"正在提交…"}</p>:<>
+      <div className="skill-status" role="status">{hint}</div>
       {save&&<Sigil id={4}/>}
       <div className="skill-commands">
         {!save&&!first&&kit.items.map((id,j)=>{
@@ -108,16 +139,23 @@ export function SkillStep({g,me,send,children}:{g:Game;me:number;children:ReactN
         <div className="actions">
           <button disabled={!left} onClick={()=>submit(empty)}>{save?"不续局":"跳过"}</button>
           <button className="primary" disabled={!left||(!(first||save)&&!picks.some(Boolean))}
-            onClick={()=>submit(first||save?empty.map((_,j)=>j===one?"yes":""):picks)}>{save?"续一局":first?"强制卖":"确认使用"}</button>
+            onClick={()=>submit(first||save?empty.map((_,j)=>j===one?"yes":""):picks)}>{save?"续一局":first?"使用":"确认使用"}</button>
         </div>
       </div>
     </>}
   </div>
 }
-export function RuneFlash({g}:{g:Game}){
-  if(!g.magic)return null;
-  const {events,shield,saved}=g.magic,closing=g.phase==="结算";
-  const effects=closing?[...(shield.some(Boolean)?["保护生效"]:[]),...(saved?["续命灯 · 续一局"]:[])]:events;
-  if(!effects.length||!closing&&(g.phase!=="出牌"||g.count>0))return null;
-  return <div className="rune-flash" role="status">{effects.map((x,j)=><span key={j}><Sigil id={x.startsWith("续")?4:x.startsWith("保")?3:x.includes("缩")?1:x==="强制卖"?0:2}/>{x}</span>)}</div>
+export function RuneFlash({g,names}:ActivityProps){
+  const closing=g.phase==="结算";
+  if(!g.magic||(!closing&&(g.phase!=="出牌"||g.count>0)))return null;
+  const uses=g.magic.uses?.filter(u=>closing?u.id>=3:u.id<3);
+  if(!uses?.length)return null;
+  const players=Array.from(new Set(uses.map(u=>u.seat)));
+  return <div className="rune-flash" role="status">{players.map(i=>{
+    const actions=uses.filter(u=>u.seat===i).map(u=>effectName(g,u));
+    return <span key={i}><b>{names[i]}</b>{Array.from(new Set(actions)).map(a=>{
+      const count=actions.filter(x=>x===a).length;
+      return a+(count>1?"（"+count+"次）":"");
+    }).join(" · ")}</span>
+  })}</div>
 }

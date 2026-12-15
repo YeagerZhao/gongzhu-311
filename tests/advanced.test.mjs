@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Table} from "../relay/tables.mjs";
-import {enchantedDeal,advance,legal,move,score,view,validLoadout,prepareSkills,liveScore} from "../src/app/gongzhu/game.ts";
+import {pigKind,wonMatch,ranks,enchantedDeal,advance,legal,move,score,view,validLoadout,prepareSkills,liveScore} from "../src/app/gongzhu/game.ts";
 const table=(...lists)=>enchantedDeal([0,1,2,3].map(i=>({items:lists[i]??[],overload:false})));
 const use=(g,i,picks)=>move(g,i,{action:"skill",step:g.phase,picks});
 function finish(g){
@@ -36,13 +36,48 @@ test("7/9 slots, force then retract, public effects but private choices",()=>{
   assert(!use(g,0,["","♠Q","♠Q"]));
   assert.deepEqual(view(g,1).pending[0],[]);
   assert.deepEqual(view(g,1).magic.kits[0].items,[0,1,2]);
-  assert.deepEqual(view(g,1).magic.kits[0].spent,[]);
+  assert.deepEqual(view(g,1).magic.kits[0].spent,[0]);
+  assert.deepEqual(view(g,1).magic.uses.map(x=>[x.seat,x.id]),[[0,0]]);
   assert.deepEqual(view(g,0).magic.kits[0].spent,[0]);
   assert(use(g,1,["♠Q","♠Q"]));
+  assert.deepEqual(view(g,3).magic.uses.map(x=>[x.seat,x.id,x.card]),[
+    [0,0,undefined],[0,1,"♠Q"],[0,2,"♠Q"],[1,2,"♠Q"],[1,2,"♠Q"]
+  ]);
   assert.equal(g.phase,"出牌");g.turn=0;
   assert(legal(g).includes("♠Q"));
   assert.equal(g.sales["♠Q"].owner,0);
   assert.equal(score(["♠Q"],g.sales,g.magic.boosts).points,-800);
+});
+test("the first force closes the step, late or simultaneous requests spend nothing",()=>{
+  const g=table([0,2],[0],[0],[0]);
+  g.phase="卖";advance(g,g.deadline);advance(g,g.deadline);
+  const now=g.deadline-7000;
+  assert(use(g,1,[""]));assert.equal(g.phase,"强制卖");
+  assert(move(g,2,{action:"skill",step:"强制卖",picks:["yes"]},now));
+  assert.equal(g.phase,"技能");assert.equal(g.deadline,now+15000);
+  assert.equal(Object.keys(g.sales).length,4);
+  assert(!move(g,0,{action:"skill",step:"强制卖",picks:["yes",""]},now));
+  assert.deepEqual(g.magic.kits.map(k=>k.spent),[[],[],[0],[]]);
+  assert.deepEqual(g.magic.uses.map(u=>u.seat),[2]);
+});
+test("a human sees force before bots and may use or pass without a second wait",()=>{
+  for(const choice of ["yes","","timeout"]){
+    const g=table([0,2],[0]);
+    g.hands=[["♠Q"],["♦J"],["♣10"],["♥A"]];g.phase="卖";
+    advance(g,g.deadline);advance(g,g.deadline);prepareSkills(g,i=>i!==0);
+    assert.equal(g.phase,"强制卖");assert.deepEqual(view(g,0).pending[1],[]);
+    if(choice==="timeout")advance(g,g.deadline);
+    else assert(use(g,0,[choice,""]));
+    assert.equal(g.phase,"技能");
+    assert.deepEqual(g.magic.uses,[{seat:choice==="yes"?0:1,id:0}]);
+  }
+});
+test("multiple bots cannot double spend a force, and all passes save it",()=>{
+  const g=table([0],[0],[0],[0]);g.phase="卖";advance(g,g.deadline);advance(g,g.deadline);
+  prepareSkills(g,()=>true);assert.equal(g.phase,"出牌");
+  assert.equal(g.magic.uses.length,1);
+  const p=table([0],[0]);p.phase="卖";advance(p,p.deadline);advance(p,p.deadline);
+  assert(use(p,0,[""]));assert(use(p,1,[""]));assert.equal(p.phase,"出牌");assert(!p.magic.uses.length);
 });
 test("third sale exposes the fourth before rune use, skipping an unnecessary force",()=>{
   const g=table([0,2]);
@@ -63,7 +98,9 @@ test("blind double does not reveal owner, repeated transformer and heart effects
   advance(g,g.deadline);
   assert.equal(g.phase,"技能");
   assert(use(g,0,["♣10","♣10","♥A"]));
-  assert.deepEqual(view(g,0).sales,{});
+  assert.deepEqual(view(g,1).sales,{});
+  assert.deepEqual(view(g,1).magic.uses.map(x=>x.card),["♣10","♣10","♥A"]);
+  assert.deepEqual(view(g,1).magic.kits[0].spent,[0,1,2]);
   assert.equal(score(["♣10","♥K"],g.sales,g.magic.boosts).points,-640);
 });
 test("overload before stacked protection and victory before saves",()=>{
@@ -71,8 +108,31 @@ test("overload before stacked protection and victory before saves",()=>{
   g.pile[0]=["♠Q"];g.totals[0]=-850;
   assert.equal(liveScore(g,0).round,-200);
   finish(g);assert.equal(g.totals[0],-850);assert.equal(g.over,false);
-  const w=table([4]);w.totals=[-1000,1000,0,0];finish(w);
+  assert.deepEqual(g.magic.uses,[{seat:0,id:3}]);
+  const w=table([4],[4]);w.totals=[-1000,1000,0,0];
+  w.pile[1]=[...ranks.map(r=>"♥"+r),"♠Q","♦J","♣10"];finish(w);
+  assert(wonMatch(w,1));assert.equal(pigKind(w,1),"");assert.equal(pigKind(w,0),"普通猪");
   assert.equal(w.over,true);assert.equal(w.phase,"结算");
+});
+test("four mixed penalties end together if anyone declines, without spending a lamp",()=>{
+  const g=table([4],[4],[4],[4]);g.totals=[1000,-1000,1150,-1220];finish(g);
+  assert.equal(g.phase,"续局");
+  assert.deepEqual([0,1,2,3].map(i=>pigKind(g,i)),["红猪","普通猪","红猪","普通猪"]);
+  for(const i of [0,1,2])assert(use(g,i,["yes"]));
+  assert.deepEqual(view(g,3).magic.uses,[]);
+  assert(use(g,3,[""]));assert(g.over);assert(g.magic.kits.every(k=>!k.spent.length));assert(!g.magic.uses.length);
+});
+test("mixed penalties can continue only unanimously, then clear the round log but not spent slots",()=>{
+  const g=table([4,4],[4]);g.totals=[1000,-1000,0,0];finish(g);
+  assert(use(g,0,["yes",""]));assert(use(g,1,["yes"]));assert(!g.over);
+  assert.deepEqual(g.magic.uses,[{seat:0,id:4},{seat:1,id:4}]);
+  advance(g,g.deadline);assert.deepEqual(g.magic.uses,[]);assert.deepEqual(view(g,2).magic.kits[0].spent,[0]);
+  finish(g);assert.equal(g.phase,"结算");assert(g.over);assert.deepEqual(g.magic.kits[0].spent,[0]);
+});
+test("a red pig can use one lamp, or lose on timeout",()=>{
+  const g=table([4,4]);g.totals[0]=1000;finish(g);assert(use(g,0,["yes",""]));
+  assert(!g.over);advance(g,g.deadline);finish(g);advance(g,g.deadline);
+  assert(g.over);assert.deepEqual(g.magic.kits[0].spent,[0]);
 });
 test("each rescue spends one per loser only on unanimity and carries over",()=>{
   const g=table([4,4],[4,4]);g.pile[2]=["♠Q"];g.totals=[-1010,-1000,0,0];finish(g);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {deal, move, advance, legal, view, score, wonMatch, liveScore, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
+import {deal, move, advance, legal, view, score, wonMatch, pigKind, liveScore, preparePracticeSale, seats, special, ranks, botCard, botSale, options} from "../src/app/gongzhu/game.ts";
 
 test("score including zero hearts, stacked multipliers and sweep",()=>{
   const all=ranks.map(r=>"♥"+r);
@@ -252,7 +252,9 @@ test("settle the positive threshold only after trick 13, retaining simultaneous 
     assert.equal(g.over,false);
     advance(g,g.deadline);
     assert.equal(g.over,over);
-    assert.equal(wonMatch(g,0),over);
+    assert.equal(wonMatch(g,0),false);
+    assert.equal(pigKind(g,0),over?"红猪":"");
+    assert.equal(pigKind(g,1),other===-900?"普通猪":"");
     assert.deepEqual(g.totals,[before+100,other-100,0,0]);
   }
 });

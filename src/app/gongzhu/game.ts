@@ -32,12 +32,14 @@ export function validLoadout(x:Loadout){
 export function botKit(i:number):Loadout{
   return {items:[[2,3,4],[0,2,4],[1,2,3],[2,2,4]][i].slice(),overload:false};
 }
+export type RuneUse={seat:number;id:number;card?:string};
 type Magic={
+  uses:RuneUse[];
   kits:(Loadout&{spent:number[]})[];
   boosts:Record<string,number>; events:string[]; shield:number[]; saved:boolean;
 };
 function resetMagic(kits:Magic["kits"]):Magic{
-  return {kits,boosts:{},events:[],shield:seats.map(()=>0),saved:false};
+  return {kits,uses:[],boosts:{},events:[],shield:seats.map(()=>0),saved:false};
 }
 export function enchantedDeal(kits:Loadout[],now=Date.now()){
   if(kits.length!==4||!kits.every(validLoadout))throw Error("符文配置无效");
@@ -46,13 +48,17 @@ export function enchantedDeal(kits:Loadout[],now=Date.now()){
   return g;
 }
 export function inSkill(g:Game){return g.phase==="强制卖"||g.phase==="技能"||g.phase==="续局"}
-function losers(g:Game){return seats.filter(i=>g.totals[i]<=-1000)}
+export function pigKind(g:Game,i:number){
+  if(wonMatch(g,i))return "";
+  return g.totals[i]>=1000?"红猪":g.totals[i]<=-1000?"普通猪":"";
+}
+function losers(g:Game){return seats.filter(i=>pigKind(g,i))}
 // Each entry corresponds to a private slot. A public double never looks up the card holder.
 export function targets(g:Game,i:number,index:number):string[]{
   const kit=g.magic?.kits[i];
   if(!kit||kit.spent.includes(index))return [];
   const id=kit.items[index];
-  if(g.phase==="续局")return id===4&&g.totals[i]<=-1000?["yes"]:[];
+  if(g.phase==="续局")return id===4&&pigKind(g,i)?["yes"]:[];
   if(g.phase==="强制卖")return id===0&&special.some(c=>!g.sales[c])?["yes"]:[];
   if(g.phase!=="技能")return [];
   if(id===1)return special.filter(c=>g.sales[c]?.owner===i&&g.sales[c].type!=="缩");
@@ -72,22 +78,35 @@ function beginStep(g:Game,phase:Phase,now:number){
     g.over=true;beginStep(g,"结算",now);
   }else if(g.ready.every(Boolean))resolveStep(g,now);
 }
-function resolveStep(g:Game,now:number){
+function resolveStep(g:Game,now:number,forceSeat?:number){
   const magic=g.magic!;
   if(g.phase==="续局"){
     const saved=losers(g).every(i=>g.pending[i].includes("yes"));
-    if(saved)for(const i of losers(g))magic.kits[i].spent.push(g.pending[i].indexOf("yes"));
+    if(saved)for(const i of losers(g)){
+      magic.kits[i].spent.push(g.pending[i].indexOf("yes"));
+      magic.uses.push({seat:i,id:4});
+    }
     magic.saved=saved;
     g.over=!saved;
     return beginStep(g,"结算",now);
   }
-  let forced=false;
+  if(g.phase==="强制卖"){
+    const i=forceSeat??g.pending.findIndex(p=>p.includes("yes"));
+    if(i>=0){
+      magic.kits[i].spent.push(g.pending[i].indexOf("yes"));
+      magic.uses.push({seat:i,id:0});
+      for(const c of special)g.sales[c]??={owner:g.hands.findIndex(h=>h.includes(c)),type:"技",factor:2};
+      magic.events.push("强制卖");
+    }
+    return beginStep(g,"技能",now);
+  }
   for(const i of seats){
     const kit=magic.kits[i];
     g.pending[i].forEach((c,j)=>{
       if(!c)return;
       kit.spent.push(j);
-      if(kit.items[j]===0)forced=true;
+      // Publish only resolved uses. A double names its target, never its holder.
+      magic.uses.push({seat:i,id:kit.items[j],card:c});
       if(kit.items[j]===1){
         g.sales[c]={owner:i,type:"缩",factor:1};
         magic.events.push(c+" 缩回");
@@ -95,18 +114,10 @@ function resolveStep(g:Game,now:number){
       if(kit.items[j]===2)magic.boosts[c]=(magic.boosts[c]??1)*2;
     });
   }
-  if(g.phase==="强制卖"){
-    if(forced){
-      for(const c of special)g.sales[c]??={owner:g.hands.findIndex(h=>h.includes(c)),type:"技",factor:2};
-      magic.events.push("强制卖");
-    }
-    beginStep(g,"技能",now);
-  }else{
-    for(const [c,x] of Object.entries(magic.boosts))magic.events.push((c==="♥A"?"红桃":c)+" ×"+x);
-    beginStep(g,"出牌",now);
-  }
+  for(const [c,x] of Object.entries(magic.boosts))magic.events.push((c==="♥A"?"红桃":c)+" ×"+x);
+  beginStep(g,"出牌",now);
 }
-function submitRunes(g:Game,i:number,m:Move,now:number){
+function submitRunes(g:Game,i:number,m:Move,now:number,bot=false){
   const kit=g.magic?.kits[i],p=m.picks;
   if(!kit||!inSkill(g)||g.ready[i]||now>=g.deadline||m.step!==g.phase||
      !Array.isArray(p)||p.length!==kit.items.length)return false;
@@ -120,7 +131,9 @@ function submitRunes(g:Game,i:number,m:Move,now:number){
     }
   }
   g.pending[i]=p.slice();g.ready[i]=true;
-  if(g.ready.every(Boolean))resolveStep(g,now);
+  // Bots decide immediately but defer their force until the humans pass or time out.
+  if(g.phase==="强制卖"&&!bot&&p.includes("yes"))resolveStep(g,now,i);
+  else if(g.ready.every(Boolean))resolveStep(g,now);
   return true;
 }
 export function prepareSkills(g:Game,bot:(i:number)=>boolean,now=Date.now()){
@@ -138,7 +151,7 @@ export function prepareSkills(g:Game,bot:(i:number)=>boolean,now=Date.now()){
         if(c)taken.add(c);
         return c??"";
       });
-      submitRunes(g,i,{action:"skill",step:phase,picks},now);
+      submitRunes(g,i,{action:"skill",step:phase,picks},now,true);
       if(g.phase!==phase)break;
     }
     if(g.phase===phase)return;
@@ -294,7 +307,7 @@ export function move(g:Game,i:number,m:Move,now=Date.now()) {
   return false;
 }
 export function wonMatch(g:Game,i:number) {
-  return g.totals[i]>=1000 || g.results[i]?.tag==="大齐";
+  return g.results[i]?.tag==="大齐";
 }
 export function advance(g:Game,now=Date.now()) {
   if(now<nextDeadline(g)) return;
@@ -325,10 +338,12 @@ export function advance(g:Game,now=Date.now()) {
         if(!g.magic||next>-900)return next;
         const refund=100*g.magic.kits[i].items.filter(r=>r===3).length;
         g.magic.shield[i]=refund;
+        if(refund)g.magic.uses.push({seat:i,id:3});
         return next+refund;
       });
-      if(g.magic&&!seats.some(i=>wonMatch(g,i))&&losers(g).length)return beginStep(g,"续局",now);
-      g.over=seats.some(i=>g.totals[i]<=-1000||wonMatch(g,i));
+      const victory=seats.some(i=>wonMatch(g,i)),penalty=losers(g).length>0;
+      if(g.magic&&!victory&&penalty)return beginStep(g,"续局",now);
+      g.over=victory||penalty;
       g.deadline=now+intermissionSeconds*1000;
     }
   } else closeSale(g,now);
@@ -339,8 +354,7 @@ export function view(g:Game,i:number) {
   const n=g.phase==="天"?1:g.phase==="发牌"?Math.max(1,Math.min(12,13-Math.ceil((g.deadline-Date.now())/150))):13;
   const sales=Object.fromEntries(Object.entries(g.sales).filter(([c,s])=>
     n===13 || g.hands[s.owner].slice(0,n).includes(c)));
-  const magic=g.magic&&{...g.magic,kits:g.magic.kits.map((k,j)=>j===i?k:{overload:k.overload,items:[...k.items],spent:[]})};
-  return {...g,...(magic?{magic}:{}),sales,turn:inSkill(g)||["天","发牌","地","卖","公布"].includes(g.phase)?-1:g.turn,
+  return {...g,sales,turn:inSkill(g)||["天","发牌","地","卖","公布"].includes(g.phase)?-1:g.turn,
     hands:g.hands.map((h,j)=>i===j?h.slice(0,n):Array(Math.min(n,h.length)).fill("")),
     pending:g.pending.map((p,j)=>i===j?[...p]:[]),ready:g.ready.map((r,j)=>i===j&&r)};
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { special,starter,inSkill,type Loadout,legal, liveScore, score, wonMatch, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
+import { special,starter,inSkill,type Loadout,legal, liveScore, score, wonMatch, pigKind, ranks, options, rank, seats, sortHand, saleSeconds, turnSeconds, intermissionSeconds, type Game, type Sale } from "./game";
 import { icons, room, savedSeats, type SavedSeat, type Snapshot } from "./room";
 import { Social,setting } from "./Social";
-import { Equipped,Modes,LoadoutEditor,RuneBag,SkillStep,RuneFlash } from "./Runes";
+import { Equipped,Modes,LoadoutEditor,RuneBag,SkillStep,RuneFlash,RuneNotice } from "./Runes";
 import { Court } from "./Court";
 
 const points=(n:number)=>n>0?"+"+n:String(n);
@@ -246,14 +246,14 @@ function Rules(){
     <p><b>全红</b>　收齐 13 张红桃，红桃分由负转正。红桃 A 没卖时，红桃合计 +200 分。普通卖牌时合计 +400 分，天牌或地牌卖出时合计 +800 分。</p>
     <p><b>空变</b>　只收到变压器，得 +50 分。普通卖得 +100 分，天牌或地牌卖出得 +200 分。即使多收一张 0 分的红桃，也不算空变。</p>
     <h3>拱猪结局</h3>
-    <p>每局打满 13 轮后结算。拱猪是常规结局，红猪和大齐是两种特殊结局。若都未触发，就带着总分继续下一局。</p>
-    <p><b>拱猪</b>　有人累计 −1000 分或更低，整场结束。</p>
-    <p><b>红猪</b>　有人累计达到 +1000 分或更高，也会结束整场。</p>
-    <p><b>大齐</b>　有人同一局收齐 16 张分牌，也会结束整场。同一人同时达成红猪和大齐，只记大齐。</p>
+    <p>每局打满 13 轮后结算。累计到以下任一分数线就要受罚。红猪和普通猪可以同时出现，最多四人一起受罚。</p>
+    <p><b>普通猪</b>　累计 −1000 分或更低。</p>
+    <p><b>红猪</b>　累计 +1000 分或更高。</p>
+    <p><b>大齐</b>　一局收齐 16 张分牌就获胜，整场立即结束。即使同时触及分数线，也只记大齐。</p>
     <h3>进阶模式</h3>
-    <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。开局后显示各家的符文。点玩家信息框查看装配和效果。使用次数只有本人可见，自己的符文面板中灰色表示已用。</p>
-    <p>卖牌结果先展示 2 秒。接着用 8 秒决定是否强制卖，再用 15 秒选择缩回和翻倍。两次选择都能看到已卖牌和卖牌人。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
-    <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。红猪或大齐直接结束。其余情况下，所有达到 −1000 或更低的玩家都在 15 秒内选择「续一局」，各消耗一枚续命灯，保留总分再打一局。下一局可再次使用。</p>
+    <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。开局后显示各家的符文。点玩家信息框查看装配和效果。已用的符文会变暗。点顶部「符文」可查看本局谁用了什么技能。</p>
+    <p>卖牌结果先展示 2 秒。强制卖最多等 8 秒，首位点「使用」的人消耗一枚符文，随即结束选择。所有人都跳过也立即结束。电脑等真人跳过或超时再使用。接下来有 15 秒选择缩回和翻倍。两次选择都能看到已卖牌和卖牌人。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
+    <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。没有大齐时，红猪和普通猪都能用「苟一把」。所有受罚者都在 15 秒内同意，才会各消耗一枚续命灯，保留总分继续。有人缺灯、放弃或超时，整场结束，谁也不扣灯。</p>
     <h3>怎么看牌桌</h3>
     <figure className="table-example">
       <picture>
@@ -343,13 +343,13 @@ function PigStrike() {
     <path className="snort" d="M6 80L-40 48L-9 78L-67 83L-6 94L-36 115L6 104Z" fill="#fee1bd"/>
   </svg>;
 }
-function VictoryArt({sweep}:{sweep:boolean}) {
+function VictoryArt() {
   const cards=[...ranks.map(r=>"♥"+r),"♠Q","♦J","♣10"];
   return <div className="podium" aria-hidden="true">
     <div className="rays"/>
     <svg viewBox="-180 -180 360 360" className="prize">
       <circle r="116" stroke="#ffe8ac" fill="none" strokeDasharray="1 5" strokeWidth="3"/>
-      {sweep?<g>
+      <g>
         <defs>
           <radialGradient id="sweep-gem" cy=".42">
             <stop stopColor="#9c549b"/><stop offset=".48" stopColor="#582968"/><stop offset="1" stopColor="#1d103e"/>
@@ -387,25 +387,8 @@ function VictoryArt({sweep}:{sweep:boolean}) {
           <text y="51" fontWeight="800" fontSize="15" letterSpacing="2">十六张全收</text>
           <path d="M-24 65H-6L0 60L6 65H24L6 67L0 73L-6 67Z" fill="#ffc75c"/>
         </g>
-      </g>:<g stroke="#641419" strokeWidth="5" strokeLinejoin="round">
-        {[-1,1].map(side=><g key={side} transform={"scale("+side+" 1)"} className="cloud">
-          <path d="M56 87H167Q181 74 153 72C176 49 129 33 118 58C99 22 52 40 56 87Z" fill="#fabe54" stroke="#ffdf96" strokeWidth="3"/>
-          <path d="M95 79Q85 49 115 71Q129 44 145 63Q150 71 136 72M125 99H162" stroke="#a55227" strokeWidth="3" fill="none"/>
-        </g>)}
-        <g className="red-pig">
-          <path d="M-72 -29Q-135 -123 -82 -109L0 -68L82 -109Q135 -123 72 -29Z" fill="#f94130" stroke="#ffce67"/>
-          <path d="M-78 -29Q-119 -97 -80 -91L-47 -62M78 -29Q119 -97 80 -91L47 -62" fill="#a31c26"/>
-          <path d="M-94 -9Q-86 -90 0 -91T94 -9C120 107 -120 107 -94 -9Z" fill="#e83028" stroke="#ffd473"/>
-          <path d="M-84 -18Q-50 -125 67 -49Q-9 -80 -84 -18Z" stroke="none" fill="#ff7051"/>
-          <path d="M-57 -7Q-42 -28 -27 -7M27 -7Q42 -28 57 -7M-18 46Q0 65 18 46" strokeLinecap="round" strokeWidth="7" fill="none"/>
-          <path d="M-69 12h16M53 12h16" stroke="#ff896b" strokeWidth="10" strokeLinecap="round"/>
-          <ellipse rx="43" ry="29" cy="13" fill="#ff8261" stroke="#a41622"/>
-          <path d="M-16 5v14M16 5v14" strokeWidth="11" strokeLinecap="round"/>
-          <path d="M-38 -73L-46 -119L-19 -100L0 -131L19 -100L46 -119L38 -73Z" fill="#ffbd3a" stroke="#fff0a4"/>
-          <path d="M0 -108L10 -95L0 -82L-10 -95Z" stroke="none" fill="#ca2128"/>
-        </g>
-      </g>}
-      {Array.from({length:16},(_,i)=><g key={i} transform={"rotate("+i*22.5+") translate(0 -"+(sweep?172:139)+")"}>
+      </g>
+      {Array.from({length:16},(_,i)=><g key={i} transform={"rotate("+i*22.5+") translate(0 -172)"}>
         <use className="glint" style={{animationDelay:(i%5*.19)+"s"}} href="/gongzhu.svg#spark"/>
       </g>)}
     </svg>
@@ -416,21 +399,20 @@ function MatchFinale({s}:{s:Snapshot}) {
   const g=s.game!;
   const winners=seats.filter(i=>wonMatch(g,i));
   const victory=winners.length>0;
-  const shown=victory ? winners : seats.filter(i=>g.totals[i]<=-1000);
-  const sweep=winners.some(i=>g.results[i].tag==="大齐");
-  const title=sweep?"大齐":victory?"红猪获胜":"猪头受罚";
+  const shown=victory?winners:seats.filter(i=>pigKind(g,i));
+  const title=victory?"大齐获胜":shown.length===1?pigKind(g,shown[0])+"受罚":shown.length+" 人同时受罚";
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
     const timer=setTimeout(()=>el.close(),5000);
     return ()=>{clearTimeout(timer);el.close();};
   },[]);
-  return <dialog ref={dialog} className={sweep?"pig-award victory sweep":victory?"pig-award victory":"pig-award"} aria-label={title}>
+  return <dialog ref={dialog} className={victory?"pig-award victory sweep":"pig-award"} aria-label={title}>
     <div className="finale">
-      <h2>{sweep?"大齐获胜":title}</h2>
+      <h2>{title}</h2>
       <div className="targets" data-count={shown.length}>
-        {shown.map(i=><div className="target" key={i}>
-          {victory?<VictoryArt sweep={g.results[i].tag==="大齐"}/>:<div className="impact">
+        {shown.map(i=><div className="target" data-kind={pigKind(g,i)} key={i}>
+          {victory?<VictoryArt/>:<div className="impact">
             <Seal seat={s.avatars[i]}/>
             <svg className="hit-marks" viewBox="0 0 100 100" aria-hidden="true">
               <path fill="#ff956e" d="M41 59L9 55L35 48L14 27L47 44L51 15L60 43L80 33L65 54L82 66L59 62L45 88Z"/>
@@ -438,6 +420,7 @@ function MatchFinale({s}:{s:Snapshot}) {
             </svg>
             <PigStrike/>
           </div>}
+          {!victory&&<span className="pig-kind">{pigKind(g,i)}</span>}
           <b>{victory&&<Seal seat={s.avatars[i]}/>}{s.names[i]}</b><span>累计 <strong>{points(g.totals[i])}</strong> 分</span>
         </div>)}
       </div>
@@ -460,7 +443,7 @@ function PresenceNotice({s}:{s:Snapshot}){
   const message=s.names.map((name,i)=>s.presence?.[i]==="away"?name+" 已离线":s.presence?.[i]==="bot"?name+" · 电脑代打":"").filter(Boolean).join("，");
   return message?<div className="presence-notice" role="status" key={message}>{message}</div>:null;
 }
-function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;leave:()=>void}) {
+function TableGame({s,session,leave,react,showRunes}:{showRunes:()=>void;react:(seat:number)=>void;s:Snapshot;session:ReturnType<typeof room>;leave:()=>void}) {
   const {names,me,bots}=s;
   const g=s.game!;
   const [choice,select]=useState({trick:-1,card:""});
@@ -503,20 +486,20 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
     const low=Math.min(...g.totals),high=Math.max(...g.totals);
     return <section className="result">
     <PresenceNotice s={s}/>
-    {g.over&&seats.some(i=>wonMatch(g,i)||g.totals[i]<=-1000)&&<MatchFinale s={s}/>}
+    {g.over&&seats.some(i=>wonMatch(g,i)||pigKind(g,i))&&<MatchFinale s={s}/>}
     <h1>{g.over?"整场结束":"第 "+g.round+" 局结算"}</h1><Ornament/>
-    <RuneFlash g={g}/>
+    <RuneFlash g={g} names={names}/>
     <table><thead><tr><th>玩家</th><th>本局</th><th>累计</th></tr></thead><tbody>
       {g.results.map((r,i)=>{
-        const extreme=low===high?null:g.totals[i]===low?"最低分":high>0&&g.totals[i]===high?"最高分":null;
-        const lost=g.over&&g.totals[i]<=-1000;
+        const lost=g.over&&pigKind(g,i);
+        const extreme=low===high?null:g.totals[i]===low?"最低分":!lost&&high>0&&g.totals[i]===high?"最高分":null;
         const won=g.over&&wonMatch(g,i);
         return <tr key={i} className={won?"winner":lost?"pig-hit":undefined}><td>
           <div className="result-name">
             {g.over&&<span className="result-avatar"><Seal seat={s.avatars[i]}/></span>}
-            <span>{names[i]} {s.presence?.[i]==="away"?"离线":s.presence?.[i]==="bot"?"电脑代打":""} {r.tag&&<b className="round-tag" data-kind={r.tag}>{r.tag}</b>} {won&&r.tag!=="大齐"&&<b className="round-tag" data-kind="红猪">红猪</b>} {lost&&<b>猪头</b>}</span>
+            <span>{names[i]} {s.presence?.[i]==="away"?"离线":s.presence?.[i]==="bot"?"电脑代打":""} {r.tag&&<b className="round-tag" data-kind={r.tag}>{r.tag}</b>} {lost&&<b className="round-tag" data-kind={lost}>{lost}</b>}</span>
           </div>
-        <small>{r.tag==="空变"?"只收到了变压器":"（"+[r.red,r.pig,r.sheep].map((n,j)=>j&&n<0?" − "+(-n):j?" + "+n:n).join("")+"）× "+r.multiplier}{g.magic?.kits[i].overload?" · 超载 ×2":""}</small>{!!g.magic?.shield[i]&&<small>保护 +{g.magic.shield[i]}</small>}</td>
+        <small>{r.tag==="空变"?"只收到了变压器":"（"+[r.red,r.pig,r.sheep].map((n,j)=>j&&n<0?" − "+(-n):j?" + "+n:n).join("")+"）× "+r.multiplier}{g.magic?.kits[i].overload?" · 超载 ×2":""}</small>{!!g.magic?.shield[i]&&<small>膨胀神劵 · 保护 +{g.magic.shield[i]}</small>}{g.magic?.uses?.some(u=>u.seat===i&&u.id===4)&&<small>苟一把 · 续一局</small>}</td>
         <td>{points(r.points)}</td><td><span data-rank={extreme} title={extreme??undefined}>{points(g.totals[i])}</span></td></tr>;
       })}</tbody></table>
     {g.over?<><p>本场共 {g.round} 局，{g.round*13} 轮</p>
@@ -527,8 +510,9 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
   }
   return <section className="board">
     <PresenceNotice s={s}/>
-    <RuneFlash g={g}/>
-    {g.phase==="公布"||inSkill(g)?<div className="field rune-field"><div className="skill-people">{seats.map(i=><button key={i} onClick={()=>react(i)}><span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span><b>{i===me?"我":names[i]}</b></button>)}</div><SkillStep key={g.phase} g={g} me={me} send={session.send}>
+    <RuneFlash g={g} names={names}/>
+    {choosing&&!!g.magic?.uses?.length&&<RuneNotice g={g} names={names} open={showRunes}/>}
+    {g.phase==="公布"||inSkill(g)?<div className="field rune-field"><div className="skill-people">{seats.map(i=><button key={i} onClick={()=>react(i)}><span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span><b>{i===me?"我":names[i]}</b></button>)}</div><SkillStep key={g.phase} g={g} names={names} me={me} send={session.send}>
         {g.phase!=="续局"&&<SaleSummary g={g} me={me} names={names}/>}
       </SkillStep></div>:<><div className="field">
       <div className="stamp"><span>第 {g.round} 局</span> <span>{g.count+1} / 13 轮</span></div>
@@ -542,7 +526,7 @@ function TableGame({s,session,leave,react}:{react:(seat:number)=>void;s:Snapshot
           <span className="sold">{!!sold.length&&<span aria-label="卖牌">卖</span>}{sold.map(([c,v])=><SaleBadge key={c} c={c} sale={v} boost={g.magic?.boosts[c]} played={played.has(c)}/>)}</span>
           <span className="social-face" data-hot={g.magic?.kits[i].overload} data-seat={i}><Seal seat={s.avatars[i]}/></span>
           <div className="seat-name"><b>{names[i]}</b>{status==="away"||status==="bot"?<small className="away">{status==="away"?"离线":"电脑代打"}</small>:(i===me||bots[i])&&<small>{i===me?"我":"电脑"}</small>}{g.magic&&<Equipped kit={g.magic.kits[i]}/>}</div>
-          <span className={total<=-1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
+          <span className={Math.abs(total)>=1000?"score-total danger":"score-total"} key={total} aria-live="polite">总分 {points(total)}</span>
           <span className="score-round">本局 {points(round)}</span>
           <span className="collected">{!!g.pile[i].length&&<><span aria-label="收牌">收</span><Collected g={g} seat={i}/></>}</span>
         </div>;
@@ -729,7 +713,7 @@ export default function Table() {
     <div className="suits" aria-hidden="true">{["♠","♥","♣","♦"].map(s=><i key={s}>{s}</i>)}</div>
     <header>{home?<a href="https://www.yeagerzhao.com/zh/product">‹　我的项目</a>:<button onClick={()=>snap&&!snap.error?open("exit"):exit()}>‹　离桌</button>}
       {!home&&<strong>311 宿舍拱猪</strong>}
-      <nav>{game?.magic&&<button onClick={()=>open("bag")}>符文</button>}{running&&<button onClick={()=>open("room")}>{pending?"申请 "+pending:expired?"末局":soon?"即将到期":"房间"}</button>}{game&&<button aria-haspopup="dialog" onClick={()=>records(!["出牌","收牌","结算"].includes(game.phase))}>出牌记录</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
+      <nav>{game?.magic&&<button className="bag-link" onClick={()=>open("bag")}>符文{!!game.magic.uses?.length&&<sup aria-hidden="true">{game.magic.uses.length}</sup>}</button>}{running&&<button onClick={()=>open("room")}>{pending?"申请 "+pending:expired?"末局":soon?"即将到期":"房间"}</button>}{game&&<button aria-haspopup="dialog" onClick={()=>records(!["出牌","收牌","结算"].includes(game.phase))}>出牌记录</button>}<button onClick={()=>open("rules")}>玩法</button></nav>
     </header>
     {home&&<section className="lobby">
       <div className="art" role="img" aria-label="猪、羊、红桃和变压器四张特殊牌"/>
@@ -780,7 +764,7 @@ export default function Table() {
       <p className="waiting-help">点空位移动，点座位互动或换座<br/>连续 10 分钟无人在线将散桌</p>
       {admin&&<div className="manage-room"><button onClick={()=>open("renew")}>更换邀请链接</button><button onClick={()=>open("dissolve")}>解散房间</button></div>}
     </section>}
-    {game&&session.current&&<TableGame s={snap} react={react} session={session.current} leave={()=>open("exit")}/>}
+    {game&&session.current&&<TableGame s={snap} showRunes={()=>open("bag")} react={react} session={session.current} leave={()=>open("exit")}/>}
     {social}
     <dialog className={panel==="profile"?"profile":panel==="history"?"history-drawer":panel==="rules"?"rulebook":["transfer","renew","dissolve","kick","exit"].includes(panel)?"confirmation":undefined}
       aria-label={panel==="history"?"本局出牌记录":panel==="profile"?"昵称和头像":undefined} ref={dialog} onClose={()=>show("")}
@@ -791,7 +775,7 @@ export default function Table() {
         equip(k);
         if(snap)session.current?.manage("loadout",{loadout:k});
         dialog.current?.close();
-      }}/>:panel==="bag"&&snap&&game?.magic?<RuneBag g={game} me={snap.me}/>:panel==="join"||panel==="code"?<div className="join-room">
+      }}/>:panel==="bag"&&snap&&game?.magic?<RuneBag g={game} me={snap.me} names={snap.names}/>:panel==="join"||panel==="code"?<div className="join-room">
         {panel==="join"&&saved.length?<><h2>返回当前牌桌？</h2>
           {saved.map(seat=><div key={seat.token}><p>房间号 {seat.invite}</p><button className="primary resume" onClick={()=>launch(true,seat)}>返回牌桌</button></div>)}
           <button onClick={()=>{enterCode("");show("code")}}>加入其他房间</button>

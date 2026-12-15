@@ -424,12 +424,16 @@
 .gz .impact .seal{position:absolute;left:10%;top:27%;width:var(--size);height:var(--size);filter:drop-shadow(0 8px 8px #160711aa);animation:avatar-recoil var(--hit) both}
 .gz .impact .seal>circle{stroke:#ef715e;stroke-width:5}
 .gz .pig-strike{position:absolute;left:42%;top:17%;width:60%;overflow:visible;filter:drop-shadow(0 8px 6px #1b080b88);animation:pig-charge var(--hit) both}
+.gz .target .pig-kind{font-size:.84em;letter-spacing:.1em;padding:2px 10px;border-radius:5px;background:#4a2322;color:#ffcfaa;border:1px solid #db846a8f}
+.gz .target[data-kind=红猪] .pig-kind{background:#b92b28;color:#fff2cd;border-color:#ff8b73}
+.gz .target[data-kind=红猪] .pig-strike{filter:saturate(2.9) hue-rotate(-10deg) drop-shadow(0 2px 6px #ff342855)}
+.gz .target[data-kind=红猪] strong{color:#ffaca0}
 .gz .pig-nose,.gz .pig-ear{transform-box:fill-box;transform-origin:right center;animation:root-nose var(--hit) both}
 .gz .pig-ear{transform-origin:bottom left;animation-name:pig-ear}
 .gz .snort{opacity:0;animation:snort var(--hit) both}
 .gz .hit-marks{position:absolute;z-index:1;left:12%;top:24%;width:51%;opacity:0;animation:hit-marks var(--hit) both}
 .gz .finale button{color:#f6ccbf;border-color:#dd8c7377;background:#290d1388;border-radius:8px;padding-inline:22px}
-.gz .targets:not([data-count="1"]){--size:min(8.8vw,19dvh,135px)}
+.gz .targets:not([data-count="1"]){--size:min(8.25vw,19dvh,135px)}
 .gz .targets[data-count="2"]{--size:min(16vw,21dvh,165px)}
 .gz .targets:not([data-count="1"]) .target{width:calc(2.64 * var(--size));font-size:clamp(12px,2.3dvh,18px)}
 .gz .targets:not([data-count="1"]) b{max-width:100%;font-size:1.06em}
@@ -437,7 +441,12 @@
  .gz .targets:not([data-count="1"]){--size:min(17vw,10dvh)}
  .gz .targets:not([data-count="1"]) .target{width:46vw;font-size:clamp(12px,3.6vw,17px)}
 }
-.gz dialog.victory{background:radial-gradient(ellipse at 50% 45%,#c44628,#78121a 43%,#280912 90%)}
+@media(orientation:landscape) and (max-height:410px){
+ .gz .targets:not([data-count="1"]){--size:min(8vw,15dvh);gap:1vw;margin:1dvh 0 2dvh}
+ .gz .targets[data-count="2"]{--size:min(15vw,17dvh)}
+ .gz .targets:not([data-count="1"]) .target{width:23.5vw}
+ .gz .finale button{min-height:33px;padding-block:4px}
+}
 .gz dialog.sweep{background:radial-gradient(ellipse at 50% 45%,#77469c,#291746 44%,#0b0c25 86%)}
 .gz .victory .finale h2{color:#ffe09e;text-shadow:0 4px #712524;transform:none}
 .gz .victory .target strong,.gz .victory .finale button{color:#ffe095}
@@ -454,10 +463,8 @@
 .gz .sweep-seal{animation:rise .65s .82s both;filter:drop-shadow(0 2px 3px #300425)}
 .gz .orbit-card{animation:gather .75s cubic-bezier(.2,.75,.2,1) both}
 .gz .glint{animation:sparkle 1.3s infinite alternate}
-.gz .red-pig{animation:float-pig 1.65s ease-in-out infinite alternate}
 @keyframes gather{from{opacity:0;transform:translateY(-240px) rotate(95deg)}70%{opacity:1;transform:translateY(7px)}to{transform:none}}
 @keyframes sparkle{from{opacity:.12;transform:scale(.45)}to{opacity:1;transform:scale(1.24)}}
-@keyframes float-pig{from{transform:translateY(6px) rotate(-4deg)}to{transform:translateY(-3px) rotate(4deg)}}
 .gz .result .winner{background:linear-gradient(90deg,#c9a74552,#75cfa422);color:#ffeb9e}
 .gz .result .round-tag{display:inline-block;padding:0 5px;border-radius:4px;font-size:.84em;color:#ffdba2;background:#763031;animation:rise .55s both}
 .gz .result .round-tag[data-kind="红猪"]{background:#b92825;color:#ffedac}
@@ -659,4 +666,11 @@ html:has(.gz),body:has(.gz){height:100%;overflow:hidden;overscroll-behavior:none
 }
 @media(min-height:691px){
  .gz .waiting:has(.waiting-chat) p[role=status]{margin-bottom:38px}
+}
+
+@media(orientation:portrait) and (max-height:650px){
+ .gz .result .ornament{display:none}
+ .gz .result :is(th,td){padding-block:4px}
+ .gz .result small{margin:2px 0;font-size:12px}
+ .gz .result p,.gz .result .rematch{margin:6px auto}
 }
