@@ -25,30 +25,54 @@ export function Modes({advanced,change,edit,pending=false}:{advanced:boolean;pen
     {advanced&&<button className="load-runes" disabled={pending} onClick={edit}><Sigil id={2}/>配符文</button>}
   </div>
 }
-export function LoadoutEditor({initial,save}:{initial:Loadout;save:(kit:Loadout)=>void}){
-  const [items,set]=useState(initial.items),[overload,toggle]=useState(initial.overload);
-  const [extra,requestExtra]=useState<number|null>(null);
-  const used=slots(items),cap=overload?9:7;
-  if(extra!==null)return <div className="kit-editor overload-prompt">
-    <h2>开启超载？</h2>
-    <p>装配「{runeNames[extra]}」需要 {slots([...items,extra])} 槽。开启后可用 9 槽，头像会显示火焰。</p>
-    <strong>本场每局得分和失分都会翻倍</strong>
-    <div className="actions"><button onClick={()=>requestExtra(null)}>取消</button>
-      <button className="primary" onClick={()=>{toggle(true);set([...items,extra]);requestExtra(null)}}>超载并装配</button></div>
+function SlotMeter({items,shake}:{items:number[];shake:boolean}){
+  const cells=items.flatMap(id=>Array<number>(slots([id])).fill(id));
+  const used=cells.length,hot=used>7;
+  return <div className="slot-panel" data-hot={hot} data-shake={shake}>
+    <div className="slot-caption">
+      <strong>{hot?"已超载":"符文槽"}</strong>
+      <span><b>{used}</b> / 9 槽</span>
+    </div>
+    <div className="slot-meter" aria-hidden="true">
+      {Array.from({length:9},(_,i)=>{
+        const id=cells[i];
+        return <span key={i} className={id===undefined?"slot-empty":"slot-gem sigil-"+id}>
+          {id!==undefined?<Sigil id={id}/>:i>=7&&<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M12 22C3 22 2 13 7 8q0 4 2 4Q8 7 13 2q0 5 4 8 2-1 1-3c6 8 1 15-6 15Z"/>
+          </svg>}
+        </span>
+      })}
+    </div>
+    <small role="status">{hot?"每局得分和失分翻倍，减至 7 槽自动解除。":"超过 7 槽自动超载，每局得分和失分翻倍。"}</small>
   </div>;
-  return <div className="kit-editor"><h2>装配符文</h2>
-    <div className="slot-meter" data-hot={overload}>{Array.from({length:cap},(_,i)=><i key={i} data-used={i<used}/>)}<b>{used} / {cap} 槽</b></div>
-    <label><input type="checkbox" checked={overload} onChange={()=>toggle(!overload)}/>超载 · 多 2 槽，每局得分和失分都翻倍</label>
-    <small className="kit-cap" role="status">{used>cap?"超出 "+(used-cap)+" 槽，请卸下符文或重新开启超载。":used>=8?"上限 9 槽，再装配请先卸下符文。":!overload&&used>=5?"点 ＋ 可确认超载，最多装到 9 槽。":"本场配置开局后锁定，除保护外每枚仅用一次。"}</small>
-    {runeNames.map((name,id)=>{
-      const count=items.filter(x=>x===id).length,cost=id?2:3;
-      return <div className="rune-row" key={id}><Sigil id={id}/><div><b>{name}</b> · {skillNames[id]} <em>{cost} 槽</em><small>{hints[id]}</small></div>
-        <button aria-label={"卸下"+name} disabled={!count} onClick={()=>set(items.filter((_,i)=>i!==items.lastIndexOf(id)))}>−</button>
-        {count}<button aria-label={"装配"+name} disabled={used+cost>9} onClick={()=>used+cost>cap?requestExtra(id):set([...items,id])}>＋</button></div>
-    })}
-    <small>开局后公开装配和已生效的技能。</small>
-    <button className="primary" disabled={used>cap} onClick={()=>save({items,overload})}>保存配置</button>
-  </div>
+}
+export function LoadoutEditor({items,change}:{items:number[];change:(kit:Loadout)=>void}){
+  const used=slots(items);
+  const [shake,setShake]=useState(false);
+  function apply(next:number[]){
+    const overload=slots(next)>7;
+    setShake(overload&&used<=7);
+    change({items:next,overload});
+  }
+  return <div className="kit-editor kit-picker">
+    <h2>装配符文</h2>
+    <SlotMeter items={items} shake={shake}/>
+    <div className="kit-options">
+      {runeNames.map((name,id)=>{
+        const count=items.filter(x=>x===id).length,cost=slots([id]);
+        return <div className="rune-row" key={id}>
+          <span className="kit-cost"><Sigil id={id}/><em>{cost} 槽</em></span>
+          <div><b>{name}</b> · {skillNames[id]}<small>{hints[id]}</small></div>
+          <div className="kit-count">
+            <button aria-label={"卸下"+name} disabled={!count} onClick={()=>apply(items.filter((_,i)=>i!==items.lastIndexOf(id)))}>−</button>
+            <b>{count}</b>
+            <button aria-label={"装配"+name} disabled={used+cost>9} onClick={()=>apply([...items,id])}>＋</button>
+          </div>
+        </div>;
+      })}
+    </div>
+    <small>调整后自动生效，开局后锁定本场配置。</small>
+  </div>;
 }
 export function Equipped({kit,details=false}:{kit:Loadout&{spent:number[]};details?:boolean}){
   const ids=Array.from(new Set(kit.items));

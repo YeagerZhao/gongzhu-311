@@ -1,20 +1,14 @@
-.gz .modes,.gz .modes>div,.gz .slot-meter,.gz .skill-choice,.gz .rune-row,.gz .kit-editor label,.gz .rune-flash,.gz .rune-flash span{display:flex;gap:7px;align-items:center;justify-content:center}
+.gz .modes,.gz .modes>div,.gz .skill-choice,.gz .rune-row,.gz .rune-flash,.gz .rune-flash span{display:flex;gap:7px;align-items:center;justify-content:center}
 .gz .modes{margin:10px auto;font-size:14px}
 .gz .modes>div{padding:3px;border:1px solid #dbb47180;border-radius:22px;background:#062f2dc9;gap:0}
 .gz .modes button{font-size:inherit;background:none;border:0;border-radius:18px;padding:5px 15px;min-height:34px;color:#b7d6cb}
 .gz .modes button[aria-pressed=true]{font-weight:800;color:#3b2813;background:linear-gradient(#ffebae,#ebbb6a);box-shadow:0 2px 6px #041e1ba3}
 .gz .modes .load-runes{display:flex;gap:4px;align-items:center;padding:5px;color:var(--gold)}
 .gz .sigil{flex:none;width:32px;height:32px;color:#ffcb7c}
-.gz .sigil-1{color:#80e7c1}.gz .sigil-2{color:#cfb0ff}.gz .sigil-3{color:#88d4fb}.gz .sigil-4{color:#ff8e75}
+.gz .sigil-0{color:#ffcb7c}.gz .sigil-1{color:#80e7c1}.gz .sigil-2{color:#cfb0ff}.gz .sigil-3{color:#88d4fb}.gz .sigil-4{color:#ff8e75}
 .gz .load-runes .sigil{width:21px;height:21px}
 .gz .kit-editor{font-size:14px}
-.gz .slot-meter{margin:15px 0 10px;gap:6px}
-.gz .slot-meter i{width:6%;height:13px;transform:skew(-18deg);border:1px solid #fada937d;border-radius:2px}
-.gz .slot-meter i[data-used=true]{background:linear-gradient(#ffdf90,#d0953f)}
-.gz .slot-meter[data-hot=true] i[data-used=true]{background:#ef6746}
-.gz .slot-meter b,.gz .rune-row b{color:#ffdc91}
-.gz .kit-editor label{font-size:13px;color:#ffceaf;margin-bottom:12px;cursor:pointer}
-.gz .kit-editor label input{accent-color:#de4e2d;width:18px;height:18px;min-height:0}
+.gz .rune-row b{color:#ffdc91}
 .gz .rune-row{border-top:1px solid #ffe1a32e;padding:11px 0;line-height:1.55;font-size:14px}
 .gz .rune-row>div{flex:1}
 .gz .rune-row em{color:#aacfbf;white-space:nowrap;font-size:12px;font-style:normal}
@@ -22,7 +16,7 @@
 .gz .rune-row button{min-height:34px;min-width:34px;padding:0;color:var(--gold);font-size:19px}
 .gz .kit-editor button:disabled,.gz .skill-choice button:disabled{opacity:.35}
 .gz .rune-row[data-used=true]{filter:grayscale(1);opacity:.56}
-.gz .kit-editor>.primary{display:block;margin:14px auto 0}
+
 .gz .board .field.rune-field{display:flex;align-items:center;justify-content:center;min-height:0}
 .gz .field.rune-field:before{pointer-events:none}
 .gz .board .field.rune-field{flex-direction:column;gap:14px}
@@ -192,10 +186,59 @@
  .gz .skill-step:has(.sale-summary):not(:has(.skill-commands,p)){display:block;width:min(82%,400px)}
  .gz .rune-field:has(.sale-summary) .skill-people{top:5px}
 }
-.gz .kit-editor .kit-cap{color:var(--gold);text-align:center;margin:4px auto 10px}
-.gz .overload-prompt{text-align:center;padding:12px 4px}
-.gz .overload-prompt strong{color:#ffa087}
-.gz .overload-prompt p{margin:20px auto 10px;max-width:27em}
+.gz dialog.kit-dialog{padding:20px 24px 16px;max-height:94dvh;overflow:hidden}
+.gz dialog.kit-dialog[open],.gz .kit-picker{display:flex;flex-direction:column;min-height:0}
+.gz .kit-dialog .close{position:absolute;right:18px;top:15px;width:38px;min-height:38px}
+.gz .kit-picker h2{margin:0 44px 14px 0;font-size:22px;line-height:32px}
+.gz .slot-panel{padding:12px 15px;background:linear-gradient(110deg,#081f21,#09352e);border:1px solid #e7c27f6e;border-radius:12px;box-shadow:inset 0 2px 10px #00181355}
+.gz .slot-caption{display:flex;align-items:center;justify-content:space-between;line-height:1.3;font-variant-numeric:tabular-nums;color:#caddd4;font-size:13px}
+.gz .slot-caption strong,.gz .slot-caption b{color:#ffdc91;font-size:16px}
+.gz .slot-meter{margin:9px 0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.gz .slot-meter>span{display:grid;place-items:center;aspect-ratio:1.1;border-radius:7px 3px;box-sizing:border-box}
+.gz .slot-empty{background:#08251f;color:#a18a61;border:1px inset #94c4a744;box-shadow:inset 0 2px 4px #001815}
+.gz .slot-empty:nth-child(n+8){color:#ff977e;background:#41272a80;border:1px dashed #e9886caa}
+.gz .slot-empty svg{width:54%}
+.gz .slot-gem{border:1px solid currentColor;box-shadow:inset 0 1px 0 #fff6,inset 0 -3px 0 #14242055;position:relative;background:currentColor}
+.gz .slot-gem:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(140deg,#fff5,transparent 50%,#00232630)}
+.gz .slot-gem .sigil{color:#102b2b;width:77%;height:77%;stroke-width:3;position:relative}
+.gz .slot-panel small{display:block;color:#cfdfd6;line-height:1.5;font-size:13px}
+.gz .slot-panel[data-hot=true]{border-color:#ff9874;background:linear-gradient(110deg,#411c23,#582826);box-shadow:inset 0 0 18px #c146262e}
+.gz .slot-panel[data-hot=true] :is(strong,b){color:#ffb189}
+.gz .slot-panel[data-hot=true] small{color:#ffdcc2}
+@media(prefers-reduced-motion:no-preference){
+ .gz .slot-panel[data-shake=true] .slot-meter{animation:slot-shake .46s ease-out}
+}
+@keyframes slot-shake{0%,100%{transform:none}14%,42%{transform:translateX(-4px)}28%,56%{transform:translateX(4px)}72%{transform:translateX(-2px)}86%{transform:translateX(1px)}}
+.gz .kit-options{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ae915f transparent;overscroll-behavior:contain;margin:7px 0}
+.gz .kit-picker .kit-cost{display:grid;justify-items:center;align-items:center;gap:3px;width:34px;line-height:1.2}
+.gz .kit-picker .kit-cost .sigil{width:26px;height:26px}
+.gz .kit-picker .rune-row:first-child{border-top:0}
+.gz .kit-picker .kit-count{display:flex;align-items:center;justify-content:space-between;flex:none;gap:6px}
+.gz .kit-count b{width:1em;text-align:center;font-variant-numeric:tabular-nums}
+.gz .kit-count button{display:grid;place-items:center;line-height:1;padding:0;width:36px;height:36px;background:#0a332e;border-color:#d5b57c8c}
+.gz .kit-count button:last-child:enabled{color:#362314;background:linear-gradient(#ffe5a4,#ebb364);border-color:#ffe9bc}
+.gz .kit-count button:enabled:active{transform:scale(.94)}
+.gz .kit-picker>small{text-align:center}
+@media(max-width:500px),(max-height:670px){
+ .gz dialog.kit-dialog{padding:13px 12px 11px}
+ .gz .kit-dialog .close{right:11px;top:10px;width:33px;min-height:33px}
+ .gz .kit-picker h2{font-size:19px;line-height:28px;margin-bottom:9px}
+ .gz .slot-panel{padding:8px 10px}
+ .gz .slot-meter{gap:3px;margin:7px 0}
+ .gz .slot-meter>span{border-radius:5px 2px}
+ .gz .slot-panel small{font-size:12px}
+ .gz .kit-picker .kit-count{gap:4px}
+ .gz .kit-picker .kit-cost{width:26px}
+ .gz .kit-picker .kit-cost .sigil{width:22px;height:22px}
+ .gz .kit-count button{width:33px;height:36px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .gz .kit-picker h2{display:none}
+ .gz .kit-dialog .slot-panel{margin-right:40px;display:grid;grid-template-columns:78px 1fr;gap:5px 12px;align-items:center}
+ .gz .slot-caption{flex-direction:column}
+ .gz .kit-dialog .slot-meter{margin:0}
+ .gz .slot-panel small{grid-column:1/-1;text-align:center}
+}
 .gz .rune-strip,.gz .rune-strip>span{display:inline-flex;align-items:center;gap:1px}
 .gz .rune-strip{pointer-events:none;flex:none}
 .gz .rune-strip [data-used=true],.gz .rune-details>span[data-used=true] .sigil{filter:grayscale(1);opacity:.37}

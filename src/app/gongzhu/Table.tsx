@@ -251,7 +251,7 @@ function Rules(){
     <p><b>红猪</b>　累计 +1000 分或更高。</p>
     <p><b>大齐</b>　一局收齐 16 张分牌就获胜，整场立即结束。即使同时触及分数线，也只记大齐。</p>
     <h3>进阶模式</h3>
-    <p>普通模式默认开启。进阶模式每人 7 槽，超载后有 9 槽，头像带火焰，每局得分和失分翻倍。开局后显示各家的符文。点玩家信息框查看装配和效果。已用的符文会变暗。点顶部「符文」可查看本局谁用了什么技能。</p>
+    <p>普通模式默认开启。进阶模式最多装 9 槽，调整后自动生效。用到第 8、9 槽时自动超载，头像带火焰，每局得分和失分翻倍。减至 7 槽或以下即解除。开局后显示各家的符文。点玩家信息框查看装配和效果。已用的符文会变暗。点顶部「符文」可查看本局谁用了什么技能。</p>
     <p>卖牌结果先展示 2 秒。强制卖最多等 8 秒，首位点「使用」的人消耗一枚符文，随即结束选择。所有人都跳过也立即结束。电脑等真人跳过或超时再使用。接下来有 15 秒选择缩回和翻倍。两次选择都能看到已卖牌和卖牌人。缩回的牌仍公开、恢复原值，可首轮出。翻倍可叠加，不公开未卖牌的持有人。无人可用时自动跳过，超时视为放弃。</p>
     <p>局末先算超载，再看累计分。达到 −900 或更低，每枚膨胀神劵加 100 分。没有大齐时，红猪和拱猪都能用「苟一把」。所有受罚者都在 15 秒内同意，才会各消耗一枚续命灯，保留总分继续。有人缺灯、放弃或超时，整场结束，谁也不扣灯。</p>
     <h3>怎么看牌桌</h3>
@@ -626,8 +626,26 @@ export default function Table() {
   const [turnFx,setTurnFx]=useState(true);
   const [advanced,mode]=useState(false);
   const [switching,switchMode]=useState<boolean|null>(null);
-  const [kit,equip]=useState<Loadout>(starter);
   const [snap,set]=useState<Snapshot|null>(null);
+  const [kit,equip]=useState<Loadout>(starter);
+  const pendingKit=useRef<Loadout|null>(null);
+  const kitTimer=useRef<number|undefined>(undefined);
+  function flushKit(){
+    window.clearTimeout(kitTimer.current);
+    kitTimer.current=undefined;
+    const next=pendingKit.current;
+    pendingKit.current=null;
+    if(next&&snap?.advanced&&!snap.game)session.current?.manage("loadout",{loadout:next});
+  }
+  function changeKit(next:Loadout){
+    equip(next);
+    if(!snap)return;
+    // Send the first edit immediately to clear readiness. Merge rapid taps.
+    if(kitTimer.current===undefined)session.current?.manage("loadout",{loadout:next});
+    else pendingKit.current=next;
+    window.clearTimeout(kitTimer.current);
+    kitTimer.current=window.setTimeout(flushKit,160);
+  }
   const [busy,wait]=useState(false);
   const [saved,remember]=useState<SavedSeat[]>([]);
   const [entry,enterCode]=useState("");
@@ -659,7 +677,7 @@ export default function Table() {
     const id=location.hash.slice(1);
     if(id)setInvite(id.toUpperCase());
     remember(savedSeats(id.toUpperCase()));
-    return ()=>session.current?.stop();
+    return ()=>{window.clearTimeout(kitTimer.current);session.current?.stop()};
   },[]);
   const acceptInvite=!busy&&(!snap||!!snap.error);
   useEffect(()=>{
@@ -681,11 +699,16 @@ export default function Table() {
     const code=seat?.invite??roomCode;
     if(!code&&location.hash)history.replaceState(null,"",location.pathname);
     setInvite(code);
+    let receivedKit=false;
     session.current=room(seat?.name??name.trim(),avatar,code,online,s=>{
       wait(false);
       if(s.error){
         remember(savedSeats(code));
         dialog.current?.close();
+      }
+      if(!receivedKit&&s.loadout){
+        receivedKit=true;
+        equip(s.loadout);
       }
       if(s.presence&&s.me>=0){
         nickname(s.names[s.me]);
@@ -804,16 +827,12 @@ export default function Table() {
     </section>}
     {game&&session.current&&<TableGame s={snap} react={react} session={session.current} leave={()=>open("exit")}/>}
     {social}
-    <dialog className={panel==="profile"?"profile":panel==="history"?"history-drawer":panel==="rules"?"rulebook":["transfer","renew","dissolve","kick","exit"].includes(panel)?"confirmation":undefined}
-      aria-label={panel==="history"?"本局出牌记录":panel==="profile"?"昵称和头像":undefined} ref={dialog} onClose={()=>show("")}
+    <dialog className={panel==="kit"?"kit-dialog":panel==="profile"?"profile":panel==="history"?"history-drawer":panel==="rules"?"rulebook":["transfer","renew","dissolve","kick","exit"].includes(panel)?"confirmation":undefined}
+      aria-label={panel==="history"?"本局出牌记录":panel==="profile"?"昵称和头像":undefined} ref={dialog} onClose={()=>{if(panel==="kit")flushKit();show("")}}
       onClick={e=>{if(panel==="history"&&e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)dialog.current?.close();}}>
       {panel!=="history"&&<button className="close" aria-label="关闭" onClick={()=>dialog.current?.close()}>×</button>}
       {panel&&game?.phase==="出牌"&&game.turn===snap?.me&&<div className="clock-notice">轮到你了 <TurnClock deadline={game.deadline}/></div>}
-      {panel==="kit"?<LoadoutEditor initial={snap?.loadout??kit} save={k=>{
-        equip(k);
-        if(snap)session.current?.manage("loadout",{loadout:k});
-        dialog.current?.close();
-      }}/>:panel==="bag"&&snap&&game?.magic?<RuneBag g={game} me={snap.me} names={snap.names}/>:panel==="join"||panel==="code"?<div className="join-room">
+      {panel==="kit"?<LoadoutEditor items={kit.items} change={changeKit}/>:panel==="bag"&&snap&&game?.magic?<RuneBag g={game} me={snap.me} names={snap.names}/>:panel==="join"||panel==="code"?<div className="join-room">
         {panel==="join"&&saved.length?<><h2>返回当前牌桌？</h2>
           {saved.map(seat=><div key={seat.token}><p>房间号 {seat.invite}</p><button className="primary resume" onClick={()=>launch(true,seat)}>返回牌桌</button></div>)}
           <button onClick={()=>{enterCode("");show("code")}}>加入其他房间</button>
